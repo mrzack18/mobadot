@@ -1,0 +1,2663 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phaser MOBA 5v5 - Full Skills</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #111827; }
+        canvas { cursor: crosshair; display: block; margin: auto; border: 4px solid #374151; border-radius: 8px; }
+        .hide { display: none !important; }
+        .kda-text { text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
+        .skill-btn { 
+            position: relative; 
+            width: 54px; height: 54px; 
+            border-radius: 8px; 
+            overflow: hidden; 
+            cursor: default;
+            transition: all 0.15s;
+        }
+        .skill-btn .cd-overlay {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            background: rgba(0,0,0,0.75); transition: height 0.1s;
+        }
+        .skill-btn .lvl-badge {
+            position: absolute; bottom: 1px; right: 1px;
+            font-size: 9px; font-weight: bold;
+            background: rgba(0,0,0,0.7); color: #fbbf24;
+            padding: 0 3px; border-radius: 3px; line-height: 1.3;
+        }
+        .upgrade-btn {
+            position: absolute; top: -6px; right: -6px; z-index: 10;
+            width: 18px; height: 18px; border-radius: 50%;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            border: 2px solid #fff; color: #000; font-size: 12px;
+            font-weight: bold; line-height: 14px; text-align: center;
+            cursor: pointer; display: none; box-shadow: 0 0 6px rgba(251,191,36,0.7);
+            animation: pulse-glow 1s infinite alternate;
+        }
+        .upgrade-btn.show { display: block; pointer-events: auto; }
+        @keyframes pulse-glow {
+            from { box-shadow: 0 0 4px rgba(251,191,36,0.5); }
+            to { box-shadow: 0 0 12px rgba(251,191,36,1); }
+        }
+        .xp-bar-bg { height: 3px; background: #374151; border-radius: 2px; margin-top: 2px; }
+        .xp-bar-fill { height: 100%; background: linear-gradient(90deg, #8b5cf6, #a78bfa); border-radius: 2px; transition: width 0.3s; }
+        #minimap-container {
+            position: absolute; top: 12px; left: 12px; z-index: 20;
+            width: 200px; height: 100px;
+            border: 2px solid #4b5563; border-radius: 6px;
+            background: rgba(15, 23, 30, 0.85);
+            box-shadow: 0 0 12px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+        #minimap-canvas { display: block; width: 200px; height: 100px; }
+        #minimap-label {
+            position: absolute; top: 2px; left: 6px;
+            font-size: 8px; color: #6b7280; text-transform: uppercase; letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen select-none text-white font-sans" oncontextmenu="return false;">
+
+    <div id="role-ui" class="absolute inset-0 bg-gray-900 bg-opacity-95 z-50 flex flex-col items-center justify-center">
+        <h1 class="text-4xl font-bold mb-8 text-blue-400 border-b-2 border-blue-500 pb-2">Pilih Role Kamu</h1>
+        <div id="role-buttons" class="flex gap-4">
+            <button onclick="selectRole('Tank', this)" class="role-btn bg-gray-800 border-2 border-gray-600 focus:border-green-500 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-32 font-bold text-green-400 transition-all">🛡️<br>Tank</button>
+            <button onclick="selectRole('Marksman', this)" class="role-btn bg-gray-800 border-2 border-gray-600 focus:border-yellow-500 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-32 font-bold text-yellow-400 transition-all">🏹<br>Marksman</button>
+            <button onclick="selectRole('Mage', this)" class="role-btn bg-gray-800 border-2 border-gray-600 focus:border-purple-500 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-32 font-bold text-purple-400 transition-all">🪬<br>Mage</button>
+            <button onclick="selectRole('Assassin', this)" class="role-btn bg-gray-800 border-2 border-gray-600 focus:border-red-500 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-32 font-bold text-red-400 transition-all">🗡️<br>Assassin</button>
+            <button onclick="selectRole('Support', this)" class="role-btn bg-gray-800 border-2 border-gray-600 focus:border-pink-500 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-32 font-bold text-pink-400 transition-all">💚<br>Support</button>
+        </div>
+
+        <h2 class="text-2xl font-bold mt-12 mb-6 text-yellow-400 border-b border-yellow-500 pb-1">Pilih Battle Spell</h2>
+        <div id="spell-buttons" class="flex gap-4 mb-10">
+            <button onclick="selectSpell('flicker', this)" class="spell-btn bg-gray-800 border-2 border-gray-600 focus:border-yellow-400 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-28 font-bold text-yellow-400 text-sm transition-all" title="Blink seketika. (CD: 60s)">⚡<br>Flicker</button>
+            <button onclick="selectSpell('heal', this)" class="spell-btn bg-gray-800 border-2 border-gray-600 focus:border-green-400 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-28 font-bold text-green-400 text-sm transition-all" title="Heal diri & kawan area. (CD: 40s)">💚<br>Heal</button>
+            <button onclick="selectSpell('sprint', this)" class="spell-btn bg-gray-800 border-2 border-gray-600 focus:border-blue-400 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-28 font-bold text-blue-400 text-sm transition-all" title="Bonus Speed 8 detik. (CD: 50s)">💨<br>Sprint</button>
+            <button onclick="selectSpell('execute', this)" class="spell-btn bg-gray-800 border-2 border-gray-600 focus:border-purple-400 p-4 rounded-xl shadow-lg hover:bg-gray-700 w-28 font-bold text-purple-400 text-sm transition-all" title="True Damage ke Hero terdekat. (CD: 40s)">💀<br>Execute</button>
+        </div>
+
+        <button id="start-btn" onclick="startGame()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-12 rounded-full text-xl shadow-[0_0_15px_rgba(59,130,246,0.3)] opacity-50 cursor-not-allowed transition-all outline-none" disabled>Mulai Pertandingan</button>
+    </div>
+
+    <div id="hud-ui" class="absolute top-0 left-0 right-0 p-3 z-10 pointer-events-none hide flex justify-between items-start">
+        <!-- Minimap placeholder -->
+        <div class="w-52 h-24"></div>
+
+        <!-- Center: Game Timer & Score -->
+        <div class="bg-gray-900/80 backdrop-blur-md rounded-full border border-gray-600/50 px-6 py-1.5 shadow-xl flex items-center gap-6">
+            <div class="text-2xl font-black text-blue-400" id="score-blue">0</div>
+            <div class="flex flex-col items-center">
+                <div class="text-[18px] font-bold text-white font-mono" id="game-timer">00:00</div>
+            </div>
+            <div class="text-2xl font-black text-red-500" id="score-red">0</div>
+        </div>
+
+        <!-- Right: Compact Player Stats -->
+        <div class="bg-gray-900/80 backdrop-blur-md rounded-xl border border-gray-700/80 p-2 min-w-[200px] pointer-events-auto shadow-2xl flex flex-col gap-1.5">
+            <div class="flex justify-between items-center px-1">
+                <div class="flex items-center gap-1.5">
+                    <div class="w-6 h-6 rounded bg-blue-600 flex items-center justify-center text-[10px] font-bold" id="player-role-icon">🛡️</div>
+                    <span class="text-xs font-bold text-blue-100" id="player-role-name">Hero</span>
+                </div>
+                <span class="text-[10px] font-black text-yellow-400 bg-yellow-900/40 px-2 py-0.5 rounded-full border border-yellow-700/50">LV.<span id="player-level">1</span></span>
+            </div>
+            
+            <!-- XP Bar -->
+            <div class="w-full h-1 bg-gray-800 rounded-full overflow-hidden">
+                <div id="xp-bar" class="h-full bg-purple-500" style="width: 0%"></div>
+            </div>
+
+            <div class="flex justify-between items-center mt-0.5 px-1">
+                <div class="text-lg font-black text-yellow-500 drop-shadow-sm">💰 <span id="gold-text">0</span></div>
+                <div class="text-[11px] font-bold text-gray-300" id="kda-blue">0 / 0 / 0</div>
+            </div>
+
+            <div class="flex justify-between items-center mt-0.5 px-1">
+                 <div class="text-[10px] text-gray-400 font-bold">Base HP</div>
+                 <div class="w-24 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                     <div id="hp-blue" class="h-full bg-blue-500" style="width: 100%"></div>
+                 </div>
+            </div>
+            <input type="hidden" id="sp-text" value="0">
+            <button onclick="toggleShop()" class="w-full bg-yellow-600 hover:bg-yellow-500 text-white text-[10px] py-1 rounded font-black uppercase transition-all shadow-lg mt-1">Shop (B)</button>
+        </div>
+    </div>
+
+    <!-- Quick Buy UI -->
+    <div id="quick-buy-container" class="absolute top-28 right-4 flex flex-col gap-1.5 z-40 pointer-events-auto w-36 hide"></div>
+
+    <div id="shop-ui" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gray-900 border-2 border-yellow-600 rounded-2xl z-50 hide shadow-2xl flex flex-col w-[42rem] max-h-[85vh] pointer-events-auto overflow-hidden" style="box-shadow: 0 0 40px rgba(234,179,8,0.15);">
+        <!-- Header -->
+        <div class="flex items-center justify-between px-5 py-3 bg-gradient-to-r from-yellow-900/60 to-gray-900 border-b border-yellow-700/50">
+            <h2 class="text-xl font-bold text-yellow-400 flex items-center gap-2">🏪 Item Shop</h2>
+            <div class="flex items-center gap-3">
+                <span class="text-yellow-400 font-bold text-sm">💰 <span id="shop-gold">0</span></span>
+                <button onclick="toggleShop()" class="text-gray-400 hover:text-red-400 text-xl font-bold leading-none">&times;</button>
+            </div>
+        </div>
+
+        <!-- Inventory -->
+        <div class="px-5 py-2 bg-gray-800/60 border-b border-gray-700/50">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">📦 Inventory</h3>
+            <div id="shop-inventory" class="flex flex-wrap gap-1 min-h-[28px] items-center text-xs text-gray-500">Kosong</div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex px-5 bg-gray-800/80 border-b border-gray-700/50">
+            <button onclick="setShopCategory('all')" class="shop-tab active border-b-2 border-yellow-500 px-4 py-2 text-xs font-bold text-yellow-400">Semua</button>
+            <button onclick="setShopCategory('attack')" class="shop-tab px-4 py-2 text-xs font-bold text-gray-400 hover:text-red-400">Attack</button>
+            <button onclick="setShopCategory('magic')" class="shop-tab px-4 py-2 text-xs font-bold text-gray-400 hover:text-purple-400">Magic</button>
+            <button onclick="setShopCategory('defense')" class="shop-tab px-4 py-2 text-xs font-bold text-gray-400 hover:text-green-400">Defense</button>
+            <button onclick="setShopCategory('sub')" class="shop-tab px-4 py-2 text-xs font-bold text-gray-400 hover:text-blue-400">Sub Item</button>
+        </div>
+
+        <!-- Scrollable Content -->
+        <div class="overflow-y-auto flex-1 px-5 py-3" style="scrollbar-width:thin;scrollbar-color:#4b5563 #1f2937;">
+            <div id="shop-items-container" class="grid grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-5 py-2 bg-gray-800/60 border-t border-gray-700/50 flex justify-between items-center">
+            <span class="text-[10px] text-gray-500">Maks 6 item jadi</span>
+            <button onclick="toggleShop()" class="bg-red-600/80 hover:bg-red-500 text-white text-xs px-4 py-1.5 rounded-lg font-bold transition-colors">Tutup (B)</button>
+        </div>
+    </div>
+
+    <!-- Team Command Menu -->
+    <div id="command-ui" class="absolute left-4 top-1/2 transform -translate-y-1/2 flex flex-col gap-2 z-10 pointer-events-auto hide">
+        <button draggable="true" ondragstart="event.dataTransfer.setData('cmd', 'gather')" onclick="issueCommand('gather')" class="bg-gray-800 border-[1.5px] border-blue-500 rounded p-1.5 text-[11px] font-bold text-blue-400 hover:bg-blue-900 transition-colors shadow-lg cursor-grab active:cursor-grabbing" title="Kumpul (Drag ke Minimap!)">⚔️ Kumpul</button>
+        <button draggable="true" ondragstart="event.dataTransfer.setData('cmd', 'attack')" onclick="issueCommand('attack')" class="bg-gray-800 border-[1.5px] border-red-500 rounded p-1.5 text-[11px] font-bold text-red-500 hover:bg-red-900 transition-colors shadow-lg cursor-grab active:cursor-grabbing" title="Serang (Drag ke Minimap!)">🔥 Serang</button>
+        <button draggable="true" ondragstart="event.dataTransfer.setData('cmd', 'defend')" onclick="issueCommand('defend')" class="bg-gray-800 border-[1.5px] border-yellow-500 rounded p-1.5 text-[11px] font-bold text-yellow-500 hover:bg-yellow-900 transition-colors shadow-lg cursor-grab active:cursor-grabbing" title="Tahan (Drag ke Minimap!)">🛡️ Tahan</button>
+        <button draggable="true" ondragstart="event.dataTransfer.setData('cmd', 'retreat')" onclick="issueCommand('retreat')" class="bg-gray-800 border-[1.5px] border-green-500 rounded p-1.5 text-[11px] font-bold text-green-500 hover:bg-green-900 transition-colors shadow-lg cursor-grab active:cursor-grabbing" title="Mundur (Drag ke Minimap!)">🏡 Mundur</button>
+        <button draggable="true" ondragstart="event.dataTransfer.setData('cmd', 'clear')" onclick="issueCommand('clear')" class="bg-gray-800 border-[1.5px] border-purple-500 rounded p-1.5 text-[11px] font-bold text-purple-400 hover:bg-purple-900 transition-colors shadow-lg cursor-grab active:cursor-grabbing" title="Minion (Drag ke Minimap!)">🧹 Minion</button>
+        <button draggable="true" ondragstart="event.dataTransfer.setData('cmd', 'scatter')" onclick="issueCommand('scatter')" class="bg-gray-800 border-[1.5px] border-teal-500 rounded p-1.5 text-[11px] font-bold text-teal-400 hover:bg-teal-900 transition-colors shadow-lg cursor-grab active:cursor-grabbing" title="Berpencar (Drag ke Minimap!)">🎆 Pencar</button>
+    </div>
+
+    <!-- Skill Bar (updated for 3 active skills + level up buttons) -->
+    <div id="skill-bar" class="absolute bottom-4 flex items-end gap-3 z-10 pointer-events-auto hide">
+        <!-- Recall -->
+        <button onclick="if(gameScene) gameScene.startRecall()" class="bg-gray-800 border-2 border-blue-500 rounded p-2 text-xs font-bold text-blue-400 hover:bg-blue-900 transition-colors shadow-lg h-[54px] w-[54px] flex flex-col items-center justify-center" title="Kembali ke Base (B)">
+            <span class="text-xl">🏠</span>
+        </button>
+
+        <!-- Passive -->
+        <div class="bg-gray-800 border-2 border-gray-600 rounded-lg p-1.5 text-center w-[54px] h-[54px] shadow-lg flex flex-col items-center justify-center">
+            <div class="text-[9px] text-gray-400">Pasif</div>
+            <div class="font-bold text-yellow-400 text-xs" id="passive-label">ATK</div>
+        </div>
+
+        <!-- Skill 1 (Q) -->
+        <div class="relative">
+            <div id="upgrade-q" class="upgrade-btn" onclick="upgradeSkill(1)">+</div>
+            <div class="skill-btn bg-gray-800 border-2 border-blue-500 shadow-lg flex flex-col items-center justify-center cursor-pointer hover:bg-blue-900/40 transition-colors" onclick="if(gameScene && typeof gameScene.usePlayerSkill === 'function') gameScene.usePlayerSkill(1)">
+                <div class="text-[9px] text-gray-400">Q</div>
+                <div class="font-bold text-xs" id="skill1-label">Skill 1</div>
+                <div class="cd-overlay" id="cd-q" style="height:0%"></div>
+                <div class="lvl-badge" id="lv-q">Lv.0</div>
+            </div>
+        </div>
+
+        <!-- Skill 2 (W) -->
+        <div class="relative">
+            <div id="upgrade-w" class="upgrade-btn" onclick="upgradeSkill(2)">+</div>
+            <div class="skill-btn bg-gray-800 border-2 border-orange-500 shadow-lg flex flex-col items-center justify-center cursor-pointer hover:bg-orange-900/40 transition-colors" onclick="if(gameScene && typeof gameScene.usePlayerSkill === 'function') gameScene.usePlayerSkill(2)">
+                <div class="text-[9px] text-gray-400">W</div>
+                <div class="font-bold text-xs" id="skill2-label">Skill 2</div>
+                <div class="cd-overlay" id="cd-w" style="height:0%"></div>
+                <div class="lvl-badge" id="lv-w">Lv.0</div>
+            </div>
+        </div>
+
+        <!-- Ultimate (R) -->
+        <div class="relative">
+            <div id="upgrade-r" class="upgrade-btn" onclick="upgradeSkill(3)">+</div>
+            <div class="skill-btn bg-gray-800 border-2 border-red-500 shadow-lg flex flex-col items-center justify-center cursor-pointer hover:bg-red-900/40 transition-colors" id="ult-btn" onclick="if(gameScene && typeof gameScene.usePlayerSkill === 'function') gameScene.usePlayerSkill(3)">
+                <div class="text-[9px] text-gray-400">R</div>
+                <div class="font-bold text-xs" id="skill3-label">ULT</div>
+                <div class="cd-overlay" id="cd-r" style="height:0%"></div>
+                <div class="lvl-badge" id="lv-r">🔒</div>
+            </div>
+        </div>
+
+        <!-- Battle Spell (F) -->
+        <div class="relative ml-2">
+            <div class="skill-btn bg-gray-800 border-2 border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.3)] flex flex-col items-center justify-center cursor-pointer hover:bg-yellow-900/40 transition-colors" onclick="if(gameScene) gameScene.usePlayerSpell()" id="spell-btnContainer">
+                <div class="text-[9px] text-gray-400">F</div>
+                <div class="font-bold text-base" id="spell-label">⚡</div>
+                <div class="cd-overlay" id="cd-spell" style="height:0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-container" class="hide"></div>
+
+    <!-- Respawn Overlay -->
+    <div id="respawn-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex flex-col items-center justify-center pointer-events-none opacity-0 transition-opacity duration-500">
+        <div class="text-4xl font-black text-white tracking-widest uppercase mb-4 drop-shadow-2xl">You have been slayed</div>
+        <div class="text-7xl font-black text-red-500 animate-pulse drop-shadow-[0_0_20px_rgba(239,68,68,0.5)]" id="respawn-timer">0</div>
+        <div class="text-lg text-gray-400 mt-4 uppercase tracking-[5px]">Respawning...</div>
+    </div>
+
+    <!-- Minimap -->
+    <div id="minimap-container" class="hide">
+        <span id="minimap-label">MAP</span>
+        <canvas id="minimap-canvas" width="220" height="110" ondragover="event.preventDefault()" ondrop="handleMapDrop(event)"></canvas>
+    </div>
+
+    <script>
+        function handleMapDrop(event) {
+            event.preventDefault();
+            const cmd = event.dataTransfer.getData('cmd');
+            if (cmd && gameScene) {
+                const rect = event.target.getBoundingClientRect();
+                const mx = event.clientX - rect.left;
+                const my = event.clientY - rect.top;
+                
+                // Minimap is 220x110. Real game map is 2000x1000.
+                const gameX = (mx / 220) * 2000;
+                const gameY = (my / 110) * 1000;
+                
+                issueCommand(cmd, gameX, gameY);
+            }
+        }
+
+        // ==========================================
+        // BALANCED ROLE STATS (Dota-like tempo)
+        // ==========================================
+        const ROLES = {
+            'Tank': {
+                icon: '🛡️',
+                hp: 950, attack: 28, range: 22, speed: 38, color: 0x22c55e, size: 32,
+                hpPerLvl: 85, atkPerLvl: 3, spdPerLvl: 0.5,
+                skills: {
+                    1: { name: 'Smash', icon: '💥', type: 'melee_aoe', baseDmg: 70, dmgPerLvl: 25, cd: 8, range: 44, desc: 'AOE melee slam' },
+                    2: { name: 'Taunt', icon: '🛡️', type: 'self_buff', baseHeal: 120, healPerLvl: 50, cd: 14, desc: 'Heal + speed up' },
+                    3: { name: 'Earthquake', icon: '🌋', type: 'aoe_ult', baseDmg: 200, dmgPerLvl: 80, cd: 40, range: 44, desc: 'Massive AOE damage' }
+                }
+            },
+            'Marksman': {
+                icon: '🏹',
+                hp: 580, attack: 42, range: 65, speed: 36, color: 0xeab308, size: 24,
+                hpPerLvl: 45, atkPerLvl: 5, spdPerLvl: 0.5,
+                skills: {
+                    1: { name: 'Pierce', icon: '🏹', type: 'skillshot', baseDmg: 80, dmgPerLvl: 30, cd: 7, range: 130, desc: 'Long range shot' },
+                    2: { name: 'Tumble', icon: '💨', type: 'dash', baseDist: 35, distPerLvl: 5, cd: 10, desc: 'Dash + bonus atk' },
+                    3: { name: 'Barrage', icon: '🔥', type: 'burst_ult', baseDmg: 240, dmgPerLvl: 100, cd: 45, range: 130, desc: '3 rapid fire shots' }
+                }
+            },
+            'Mage': {
+                icon: '🪬',
+                hp: 620, attack: 28, range: 55, speed: 34, color: 0xa855f7, size: 24,
+                hpPerLvl: 50, atkPerLvl: 3, spdPerLvl: 0.5,
+                skills: {
+                    1: { name: 'Fireball', icon: '🔥', type: 'skillshot', baseDmg: 100, dmgPerLvl: 35, cd: 6, range: 110, desc: 'Fire projectile' },
+                    2: { name: 'Frost', icon: '❄️', type: 'aoe_target', baseDmg: 75, dmgPerLvl: 28, cd: 9, range: 110, desc: 'AOE slow zone' },
+                    3: { name: 'Meteor', icon: '☄️', type: 'aoe_ult', baseDmg: 300, dmgPerLvl: 120, cd: 50, range: 110, desc: 'Huge meteor strike' }
+                }
+            },
+            'Assassin': {
+                icon: '🗡️',
+                hp: 540, attack: 48, range: 18, speed: 44, color: 0xef4444, size: 24,
+                hpPerLvl: 40, atkPerLvl: 6, spdPerLvl: 0.5,
+                skills: {
+                    1: { name: 'Slash', icon: '⚔️', type: 'dash_attack', baseDmg: 90, dmgPerLvl: 32, cd: 7, range: 36, desc: 'Dash & slash' },
+                    2: { name: 'Shadow', icon: '🌑', type: 'stealth_boost', cd: 16, desc: 'Speed boost + next atk x2' },
+                    3: { name: 'Execute', icon: '💀', type: 'execute_ult', baseDmg: 260, dmgPerLvl: 110, cd: 45, range: 36, desc: 'Execute low HP target' }
+                }
+            },
+            'Support': {
+                icon: '💚',
+                hp: 720, attack: 18, range: 50, speed: 36, color: 0xec4899, size: 24,
+                hpPerLvl: 60, atkPerLvl: 2, spdPerLvl: 0.5,
+                skills: {
+                    1: { name: 'Heal', icon: '💚', type: 'heal', baseHeal: 100, healPerLvl: 40, cd: 10, desc: 'Heal self' },
+                    2: { name: 'Shield', icon: '🛡️', type: 'aoe_target', baseDmg: 55, dmgPerLvl: 20, cd: 11, range: 100, desc: 'Damaging shield pulse' },
+                    3: { name: 'Revive', icon: '✨', type: 'mega_heal', baseHeal: 300, healPerLvl: 130, cd: 55, desc: 'Massive heal burst' }
+                }
+            }
+        };
+        const ROLE_NAMES = Object.keys(ROLES);
+
+        // ==========================================
+        // LEVEL & SKILL SYSTEM CONSTANTS
+        // ==========================================
+        const MAX_LEVEL = 15;
+        const SKILL_MAX_LEVELS = { 1: 6, 2: 6, 3: 3 }; // Skill 1&2 max lv6, Ult max lv3
+        const ULT_UNLOCK_LEVEL = 4; // Ultimate unlockable at hero level 4
+        const ULT_UPGRADE_LEVELS = [4, 8, 12]; // Levels where ult can be upgraded
+
+        // XP required per level (index = level-1, xp needed to reach NEXT level)
+        function xpForLevel(lvl) {
+            return 80 + (lvl - 1) * 40; // Lv1->2: 80, Lv2->3: 120, etc.
+        }
+
+        // XP rewards
+        const XP_REWARDS = { minion: 30, hero: 150, turret: 100 };
+
+        const SKILL_CAST_RANGE = 65;
+
+        // ==========================================
+        // ITEM CATALOG (unchanged from previous)
+        // ==========================================
+        const STAT_LABELS = {
+            attack: { label: 'ATK', color: '#f87171', icon: '⚔️' },
+            speed: { label: 'SPD', color: '#60a5fa', icon: '💨' },
+            maxHp: { label: 'HP', color: '#4ade80', icon: '💚' },
+            skillDmg: { label: 'SKL', color: '#c084fc', icon: '✨' },
+            healAmt: { label: 'HEAL', color: '#f9a8d4', icon: '💖' },
+            range: { label: 'RNG', color: '#fbbf24', icon: '🎯' }
+        };
+
+        const ITEM_CATALOG = {
+            // Sub Items
+            short_sword: { id: 'short_sword', name: 'Short Sword', icon: '🗡️', type: 'sub', category: 'attack', cost: 1100, stats: { attack: 5 } },
+            long_sword: { id: 'long_sword', name: 'Long Sword', icon: '⚔️', type: 'sub', category: 'attack', cost: 1600, stats: { attack: 8 } },
+            dagger: { id: 'dagger', name: 'Dagger', icon: '🔪', type: 'sub', category: 'attack', cost: 1050, stats: { speed: 4 } },
+            boots: { id: 'boots', name: 'Boots', icon: '👢', type: 'sub', category: 'movement', cost: 1000, stats: { speed: 6 } },
+            tome: { id: 'tome', name: 'Magic Tome', icon: '📖', type: 'sub', category: 'magic', cost: 1200, stats: { skillDmg: 15 } },
+            wand: { id: 'wand', name: 'Mystic Wand', icon: '🪄', type: 'sub', category: 'magic', cost: 1450, stats: { skillDmg: 20 } },
+            gem: { id: 'gem', name: 'Vitality Gem', icon: '💎', type: 'sub', category: 'defense', cost: 1300, stats: { maxHp: 60 } },
+            vest: { id: 'vest', name: 'Chain Vest', icon: '🛡️', type: 'sub', category: 'defense', cost: 1300, stats: { maxHp: 50 } },
+            ring: { id: 'ring', name: 'Healing Ring', icon: '💍', type: 'sub', category: 'defense', cost: 1350, stats: { healAmt: 20 } },
+            scope: { id: 'scope', name: 'Sniper Scope', icon: '🔭', type: 'sub', category: 'attack', cost: 1500, stats: { range: 8 } },
+
+            // Attack Items
+            berserker_blade: {
+                id: 'berserker_blade', name: 'Berserker Blade', icon: '🔥', type: 'full', category: 'attack', recipeCost: 1800,
+                components: ['short_sword', 'dagger'], stats: { attack: 15, speed: 5 }
+            },
+            infinity_edge: {
+                id: 'infinity_edge', name: 'Infinity Edge', icon: '💀', type: 'full', category: 'attack', recipeCost: 2800,
+                components: ['long_sword', 'short_sword'], stats: { attack: 25 }
+            },
+            shadow_edge: {
+                id: 'shadow_edge', name: 'Shadow Edge', icon: '🌑', type: 'full', category: 'attack', recipeCost: 2100,
+                components: ['short_sword', 'boots'], stats: { attack: 12, speed: 10 }
+            },
+            phantom_dancer: {
+                id: 'phantom_dancer', name: 'Phantom Dancer', icon: '👻', type: 'full', category: 'attack', recipeCost: 2400,
+                components: ['dagger', 'boots'], stats: { speed: 20, attack: 5 }
+            },
+            hawkeye: {
+                id: 'hawkeye', name: 'Hawkeye Rifle', icon: '🎯', type: 'full', category: 'attack', recipeCost: 2300,
+                components: ['scope', 'long_sword'], stats: { range: 12, attack: 15 }
+            },
+            malefic_roar: {
+                id: 'malefic_roar', name: 'Malefic Roar', icon: '📢', type: 'full', category: 'attack', recipeCost: 2500,
+                components: ['long_sword', 'short_sword'], stats: { attack: 30 }
+            },
+            windtalker: {
+                id: 'windtalker', name: 'Windtalker', icon: '🎐', type: 'full', category: 'attack', recipeCost: 2000,
+                components: ['dagger', 'boots'], stats: { speed: 15, attack: 8 }
+            },
+
+            // Magic Items
+            arcane_staff: {
+                id: 'arcane_staff', name: 'Arcane Staff', icon: '🌟', type: 'full', category: 'magic', recipeCost: 1900,
+                components: ['tome', 'short_sword'], stats: { attack: 8, skillDmg: 45 }
+            },
+            void_staff: {
+                id: 'void_staff', name: 'Void Staff', icon: '🌀', type: 'full', category: 'magic', recipeCost: 2200,
+                components: ['wand', 'tome'], stats: { skillDmg: 75 }
+            },
+            holy_orb: {
+                id: 'holy_orb', name: 'Holy Orb', icon: '🔮', type: 'full', category: 'magic', recipeCost: 1900,
+                components: ['tome', 'gem'], stats: { skillDmg: 35, healAmt: 45, maxHp: 100 }
+            },
+            lightning_truncheon: {
+                id: 'lightning_truncheon', name: 'Lightning Truncheon', icon: '⚡', type: 'full', category: 'magic', recipeCost: 2400,
+                components: ['wand', 'tome'], stats: { skillDmg: 60, speed: 5 }
+            },
+            clock_of_destiny: {
+                id: 'clock_of_destiny', name: 'Clock of Destiny', icon: '⏳', type: 'full', category: 'magic', recipeCost: 2100,
+                components: ['tome', 'gem'], stats: { maxHp: 150, skillDmg: 30 }
+            },
+
+            // Defense Items
+            guardian_armor: {
+                id: 'guardian_armor', name: 'Guardian Armor', icon: '🏰', type: 'full', category: 'defense', recipeCost: 2000,
+                components: ['vest', 'gem'], stats: { maxHp: 250 }
+            },
+            divine_shield: {
+                id: 'divine_shield', name: 'Divine Shield', icon: '✝️', type: 'full', category: 'defense', recipeCost: 2600,
+                components: ['vest', 'ring'], stats: { maxHp: 150, healAmt: 60 }
+            },
+            antique_cuirass: {
+                id: 'antique_cuirass', name: 'Antique Cuirass', icon: '🛡️', type: 'full', category: 'defense', recipeCost: 2300,
+                components: ['vest', 'gem'], stats: { maxHp: 200, attack: 5 }
+            },
+            athena_shield: {
+                id: 'athena_shield', name: 'Athena Shield', icon: '🛡️', type: 'full', category: 'defense', recipeCost: 2400,
+                components: ['ring', 'gem'], stats: { maxHp: 120, healAmt: 80 }
+            },
+
+            // Movement
+            swift_boots: {
+                id: 'swift_boots', name: 'Swift Boots', icon: '⚡', type: 'full', category: 'movement', recipeCost: 1500,
+                components: ['boots', 'dagger'], stats: { speed: 20 }
+            }
+        };
+
+        const BATTLE_SPELLS = {
+            'flicker': { name: 'Flicker', icon: '⚡', cd: 60 },
+            'heal': { name: 'Heal', icon: '💚', cd: 40 },
+            'sprint': { name: 'Sprint', icon: '💨', cd: 50 },
+            'execute': { name: 'Execute', icon: '💀', cd: 40 }
+        };
+
+        const MAX_FULL_ITEMS = 6;
+
+        let playerGold = 0;
+        let selectedRole = '';
+        let selectedSpell = '';
+        let gameScene = null;
+        let entitySeq = 0;
+        let playerInventory = [];
+
+        // ==========================================
+        // Helper: get skill damage at given skill level
+        // ==========================================
+        function getSkillDamage(roleSkillDef, skillLv) {
+            if (skillLv <= 0) return 0;
+            return (roleSkillDef.baseDmg || 0) + (roleSkillDef.dmgPerLvl || 0) * (skillLv - 1);
+        }
+        function getSkillHeal(roleSkillDef, skillLv) {
+            if (skillLv <= 0) return 0;
+            return (roleSkillDef.baseHeal || 0) + (roleSkillDef.healPerLvl || 0) * (skillLv - 1);
+        }
+        function getSkillCooldown(roleSkillDef, skillLv) {
+            return roleSkillDef.cd || 8;
+        }
+
+        // ==========================================
+        // MAIN SCENE
+        // ==========================================
+        class MobaScene extends Phaser.Scene {
+            constructor() { super('MobaScene'); }
+
+            create() {
+                gameScene = this;
+                const MAP_W = 2000, MAP_H = 1000;
+                this.MAP_W = MAP_W; this.MAP_H = MAP_H;
+                this.physics.world.setBounds(0, 0, MAP_W, MAP_H);
+
+                this.entities = [];
+                this.projectiles = [];
+                this.jungleCamps = [];
+                this.teamStats = {
+                    blue: { kills: 0, deaths: 0, assists: 0, gold: 0 },
+                    red: { kills: 0, deaths: 0, assists: 0, gold: 0 }
+                };
+                this.hpGraphics = this.add.graphics().setDepth(100);
+                this.rangeGraphics = this.add.graphics().setDepth(40);
+
+                this.generateTextures();
+                this.drawMap();
+
+                // Lane paths (perfectly symmetric: mirror = 2000-x, 1000-y)
+                this.lanePaths = {
+                    top: [[100,900],[70,750],[70,550],[70,350],[70,150],[70,70],[300,70],[600,70],[1000,70],[1400,70],[1700,70],[1930,70],[1930,150],[1900,100]],
+                    mid: [[100,900],[250,790],[450,670],[650,570],[1000,500],[1350,430],[1550,330],[1750,210],[1900,100]],
+                    bottom: [[100,900],[200,930],[400,930],[700,930],[1000,930],[1300,930],[1600,930],[1930,930],[1930,850],[1930,650],[1930,450],[1930,250],[1900,100]]
+                };
+
+                // Bases (symmetric: 100,900 ↔ 1900,100)
+                this.blueBase = this.createEntity(100, 900, 0x1e3a8a, 3500, 'blue', 'base', 70);
+                this.redBase = this.createEntity(1900, 100, 0x7f1d1d, 3500, 'red', 'base', 70);
+
+                // Blue Turrets (9) - defending blue side
+                [
+                    [70,680],[70,430],[70,200],             // Top lane (left edge)
+                    [320,750],[530,640],[740,540],           // Mid lane
+                    [400,930],[700,930],[1000,930]           // Bottom lane (bottom edge)
+                ].forEach(([x, y], index) => {
+                    const lane = index < 3 ? 'top' : (index < 6 ? 'mid' : 'bottom');
+                    this.createEntity(x, y, 0x1e40af, 1200, 'blue', 'turret', 40, true, null, lane);
+                });
+
+                // Red Turrets (9) - exact 180° mirror of blue
+                [
+                    [1600,70],[1300,70],[1000,70],           // Top lane (top edge, mirror of blue bottom)
+                    [1680,250],[1470,360],[1260,460],         // Mid lane (mirror of blue mid)
+                    [1930,320],[1930,570],[1930,800]          // Bottom lane (right edge, mirror of blue top)
+                ].forEach(([x, y], index) => {
+                    const lane = index < 3 ? 'top' : (index < 6 ? 'mid' : 'bottom');
+                    this.createEntity(x, y, 0x991b1b, 1200, 'red', 'turret', 40, true, null, lane);
+                });
+
+                // Minion waves: start precisely at 11s, then every 30s
+                this.time.delayedCall(11000, () => {
+                    this.spawnMinionWave();
+                    this.time.addEvent({ delay: 30000, loop: true, callback: () => this.spawnMinionWave() });
+                });
+
+                // Jungle Monster Camps
+                this.spawnJungleCamps();
+                this.time.addEvent({ delay: 45000, loop: true, callback: () => this.respawnJungleCamps() });
+
+                // Heroes - all spawn at base
+                const bx = this.blueBase.x, by = this.blueBase.y;
+                const rx = this.redBase.x, ry = this.redBase.y;
+                const blueHeroSpawns = [
+                    [bx, by - 15],
+                    [bx - 14, by - 8],
+                    [bx + 14, by - 8],
+                    [bx - 10, by + 10],
+                    [bx + 10, by + 10]
+                ];
+                const redHeroSpawns = [
+                    [rx, ry + 15],
+                    [rx + 14, ry + 8],
+                    [rx - 14, ry + 8],
+                    [rx + 10, ry - 10],
+                    [rx - 10, ry - 10]
+                ];
+
+                const uniqueBlueRoles = ROLE_NAMES.filter(role => role !== selectedRole);
+                const uniqueRedRoles = [...ROLE_NAMES];
+                for (let i = uniqueRedRoles.length - 1; i > 0; i--) {
+                    const j = Phaser.Math.Between(0, i);
+                    [uniqueRedRoles[i], uniqueRedRoles[j]] = [uniqueRedRoles[j], uniqueRedRoles[i]];
+                }
+
+                this.player = this.createEntity(
+                    blueHeroSpawns[0][0], blueHeroSpawns[0][1],
+                    ROLES[selectedRole].color, ROLES[selectedRole].hp,
+                    'blue', 'hero', ROLES[selectedRole].size, false, selectedRole
+                );
+
+                for (let i = 1; i < 5; i++) {
+                    const r = uniqueBlueRoles[i - 1];
+                    this.createEntity(blueHeroSpawns[i][0], blueHeroSpawns[i][1], ROLES[r].color, ROLES[r].hp, 'blue', 'hero', ROLES[r].size, true, r);
+                }
+                for (let i = 0; i < 5; i++) {
+                    const r = uniqueRedRoles[i];
+                    this.createEntity(redHeroSpawns[i][0], redHeroSpawns[i][1], ROLES[r].color, ROLES[r].hp, 'red', 'hero', ROLES[r].size, true, r);
+                }
+
+                // Camera follows player
+                this.cameras.main.setBounds(0, 0, MAP_W, MAP_H);
+                this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+                this.cameras.main.setZoom(1);
+
+                // Input
+                this.input.mouse.disableContextMenu();
+                this.input.on('pointerdown', (pointer) => {
+                    if (this.player && this.player.active) {
+                        const picked = this.getEnemyAtPointer(pointer, this.player.customData.team);
+                        if (picked) {
+                            this.player.customData.selectedTargetId = picked.entityId;
+                            this.showClickIndicator(picked.x, picked.y, 0xfacc15);
+                        } else {
+                            this.player.customData.targetX = pointer.worldX;
+                            this.player.customData.targetY = pointer.worldY;
+                            this.player.customData.selectedTargetId = null;
+                            this.showClickIndicator(pointer.worldX, pointer.worldY, 0x22c55e);
+                        }
+                    }
+                });
+
+                this.input.keyboard.on('keydown-Q', () => this.usePlayerSkill(1));
+                this.input.keyboard.on('keydown-W', () => this.usePlayerSkill(2));
+                this.input.keyboard.on('keydown-R', () => this.usePlayerSkill(3));
+
+                this.updateSkillBarLabels();
+                this.gameStartTime = Date.now();
+            }
+
+            startRecall() {
+                if (!this.player || !this.player.active) return;
+                const data = this.player.customData;
+                if (data.recalling) return;
+                
+                data.targetX = this.player.x; data.targetY = this.player.y;
+                data.selectedTargetId = null;
+                data.recalling = true;
+                data.recallStartX = this.player.x; data.recallStartY = this.player.y;
+                data.lastRecallHp = data.hp;
+                
+                this.showKillAnnouncement('Recalling...', 'System', 'system');
+                
+                const marker = this.add.circle(this.player.x, this.player.y, 45, 0x3b82f6, 0.4);
+                marker.setDepth(50);
+                this.tweens.add({
+                    targets: marker,
+                    scale: 0.1,
+                    alpha: 1,
+                    duration: 4000
+                });
+                
+                this.time.delayedCall(4000, () => {
+                    if (data.recalling) {
+                        data.recalling = false;
+                        this.player.x = this.blueBase.x;
+                        this.player.y = this.blueBase.y;
+                        data.targetX = this.blueBase.x;
+                        data.targetY = this.blueBase.y;
+                        data.hp = data.maxHp;
+                        this.showKillAnnouncement('Returned to Base', 'System', 'system');
+                    }
+                    if (marker) marker.destroy();
+                });
+            }
+
+            updateRosterUI() {
+                // Roster removed per user request
+            }
+
+            // ==========================================
+            // JUNGLE MONSTERS
+            // ==========================================
+            spawnJungleCamps() {
+                // All camps symmetric: (x,y) ↔ (2000-x, 1000-y)
+                const camps = [
+                    // Blue side jungle
+                    { x: 300, y: 500, name: 'Wolves', hp: 450, atk: 18, color: 0x6b7280, size: 22, gold: 80, xp: 50 },
+                    { x: 280, y: 700, name: 'Raptor', hp: 350, atk: 15, color: 0xf97316, size: 18, gold: 65, xp: 40 },
+                    // Red side jungle (exact mirror)
+                    { x: 1700, y: 500, name: 'Golem', hp: 450, atk: 18, color: 0x7c3aed, size: 22, gold: 80, xp: 50 },
+                    { x: 1720, y: 300, name: 'Bear', hp: 350, atk: 15, color: 0x92400e, size: 18, gold: 65, xp: 40 },
+                    // River (symmetric pair)
+                    { x: 800, y: 350, name: 'Drake', hp: 900, atk: 30, color: 0xdc2626, size: 28, gold: 200, xp: 120 },
+                    { x: 1200, y: 650, name: 'Baron', hp: 1200, atk: 35, color: 0xeab308, size: 32, gold: 300, xp: 180 }
+                ];
+                for (const camp of camps) {
+                    const m = this.createEntity(camp.x, camp.y, camp.color, camp.hp, 'neutral', 'jungle', camp.size, true, null, null);
+                    m.customData.range = 45;
+                    m.customData.speed = 20;
+                    m.customData.attack = camp.atk;
+                    m.customData.baseAttack = camp.atk;
+                    m.customData.baseSpeed = 20;
+                    m.customData.baseRange = 45;
+                    m.customData.jungleName = camp.name;
+                    m.customData.jungleGold = camp.gold;
+                    m.customData.jungleXp = camp.xp;
+                    m.customData.jungleSpawnX = camp.x;
+                    m.customData.jungleSpawnY = camp.y;
+                    m.customData.aggroTarget = null;
+                    m.customData.leashRange = 120;
+                    this.jungleCamps.push(m);
+                }
+            }
+
+            respawnJungleCamps() {
+                for (const m of this.jungleCamps) {
+                    if (!m.active) {
+                        m.setActive(true).setVisible(true);
+                        m.body.enable = true;
+                        m.customData.hp = m.customData.maxHp;
+                        m.x = m.customData.jungleSpawnX;
+                        m.y = m.customData.jungleSpawnY;
+                        m.customData.targetX = m.x;
+                        m.customData.targetY = m.y;
+                        m.customData.aggroTarget = null;
+                    }
+                }
+            }
+
+            generateTextures() {
+                let g = this.make.graphics({ x: 0, y: 0, add: false });
+                
+                // Base Circle (still used for some things)
+                g.fillStyle(0xffffff, 1); g.fillCircle(30,30,30);
+                g.generateTexture('circle', 60,60);
+
+                // --- HERO SHAPES ---
+                const drawHeroBase = (name, drawFn) => {
+                    g.clear();
+                    g.fillStyle(0xffffff, 1);
+                    drawFn(g);
+                    // Add a "facing" indicator (pointing right)
+                    g.fillStyle(0xffffff, 0.8);
+                    g.fillTriangle(45, 22, 45, 38, 58, 30);
+                    g.generateTexture(name, 60, 60);
+                };
+
+                // Tank: Hexagon Shield
+                drawHeroBase('hero_Tank', (gr) => {
+                    gr.beginPath();
+                    gr.moveTo(30, 5); gr.lineTo(55, 18); gr.lineTo(55, 42); gr.lineTo(30, 55); gr.lineTo(5, 42); gr.lineTo(5, 18);
+                    gr.closePath(); gr.fillPath();
+                });
+
+                // Fighter: Thick Rounded Square
+                drawHeroBase('hero_Fighter', (gr) => {
+                    gr.fillRoundedRect(8, 8, 44, 44, 8);
+                });
+
+                // Assassin: Sharp Pointy Triangle
+                drawHeroBase('hero_Assassin', (gr) => {
+                    gr.fillTriangle(0, 15, 0, 45, 55, 30);
+                });
+
+                // Mage: Circle with Magic Rings
+                drawHeroBase('hero_Mage', (gr) => {
+                    gr.fillCircle(30, 30, 22);
+                    gr.lineStyle(3, 0xffffff, 0.6);
+                    gr.strokeCircle(30, 30, 28);
+                });
+
+                // Marksman: Diamond
+                drawHeroBase('hero_Marksman', (gr) => {
+                    gr.beginPath();
+                    gr.moveTo(30, 5); gr.lineTo(55, 30); gr.lineTo(30, 55); gr.lineTo(5, 30);
+                    gr.closePath(); gr.fillPath();
+                });
+
+                // Support: Cross/Flower shape
+                drawHeroBase('hero_Support', (gr) => {
+                    gr.fillCircle(30, 30, 18);
+                    gr.fillRect(25, 5, 10, 50);
+                    gr.fillRect(5, 25, 50, 10);
+                });
+
+                // Minion: Simple small Diamond
+                g.clear(); g.fillStyle(0xffffff, 1);
+                g.beginPath(); g.moveTo(15, 0); g.lineTo(30, 15); g.lineTo(15, 30); g.lineTo(0, 15); g.closePath(); g.fillPath();
+                g.generateTexture('minion_tex', 30, 30);
+
+                // Turret: Big Square Tower
+                g.clear(); g.fillStyle(0xffffff, 1);
+                g.fillRect(10, 10, 60, 60);
+                g.generateTexture('turret_tex', 80, 80);
+
+                // --- PROJECTILES ---
+                g.clear(); g.fillStyle(0xffffff, 1); g.fillCircle(5, 5, 5);
+                g.generateTexture('bullet', 10, 10);
+
+                g.clear();
+                g.fillStyle(0xffffff, 1); g.fillCircle(12, 12, 6);
+                g.fillStyle(0xddddff, 0.5); g.fillCircle(12, 12, 12);
+                g.generateTexture('fx_magic', 24, 24);
+
+                g.clear();
+                g.fillStyle(0xffffff, 1);
+                g.fillRect(0, 4, 16, 2);
+                g.fillTriangle(14, 0, 24, 5, 14, 10);
+                g.generateTexture('fx_arrow', 24, 10);
+
+                g.clear();
+                g.lineStyle(4, 0xffffff, 1);
+                g.beginPath();
+                g.arc(15, 15, 12, -Math.PI / 2.5, Math.PI / 2.5, false);
+                g.strokePath();
+                g.generateTexture('fx_slash', 30, 30);
+                
+                this.bulletKeyMap = {
+                    'Marksman': 'fx_arrow',
+                    'Mage': 'fx_magic', 'Support': 'fx_magic',
+                    'Tank': 'fx_slash', 'Fighter': 'fx_slash', 'Assassin': 'fx_slash'
+                };
+            }
+
+            drawMap() {
+                const W = this.MAP_W, H = this.MAP_H;
+                const bg = this.add.graphics().setDepth(-20);
+                // Ground
+                bg.fillStyle(0x1a332a, 1);
+                bg.fillRect(0, 0, W, H);
+                // Jungle darker areas (symmetric: blue 200,350,350,400 ↔ red mirror)
+                bg.fillStyle(0x152a22, 0.6);
+                bg.fillRect(180, 350, 350, 400);  // Blue jungle
+                bg.fillRect(1470, 250, 350, 400); // Red jungle (2000-180-350, 1000-350-400)
+                // River (symmetric diagonal band through center)
+                bg.fillStyle(0x1a3a4a, 0.35);
+                bg.beginPath();
+                bg.moveTo(550, 100); bg.lineTo(1450, 900);
+                bg.lineTo(1350, 950); bg.lineTo(450, 150);
+                bg.closePath(); bg.fillPath();
+                // Outer frame
+                bg.lineStyle(6, 0x375249, 0.9);
+                bg.strokeRect(5, 5, W - 10, H - 10);
+                // Base zones (symmetric: 100,900 ↔ 1900,100)
+                bg.fillStyle(0x1e3a5e, 0.8);
+                bg.fillCircle(100, 900, 120);
+                bg.fillStyle(0x5e1e1e, 0.8);
+                bg.fillCircle(1900, 100, 120);
+
+                // --- LANES (symmetric) ---
+                bg.lineStyle(36, 0x557a63, 0.7);
+                // Top lane: left edge up → top edge right
+                bg.beginPath(); bg.moveTo(70,850); bg.lineTo(70,70); bg.lineTo(1930,70); bg.strokePath();
+                // Bottom lane: bottom edge right → right edge up (exact mirror)
+                bg.beginPath(); bg.moveTo(100,930); bg.lineTo(1930,930); bg.lineTo(1930,150); bg.strokePath();
+                // Mid lane: diagonal through center
+                bg.beginPath(); bg.moveTo(150,850); bg.lineTo(1000,500); bg.lineTo(1850,150); bg.strokePath();
+
+                // Lane edge highlights
+                bg.lineStyle(2, 0x8fbc8f, 0.15);
+                bg.beginPath(); bg.moveTo(70,850); bg.lineTo(70,70); bg.lineTo(1930,70); bg.strokePath();
+                bg.beginPath(); bg.moveTo(100,930); bg.lineTo(1930,930); bg.lineTo(1930,150); bg.strokePath();
+                bg.beginPath(); bg.moveTo(150,850); bg.lineTo(1000,500); bg.lineTo(1850,150); bg.strokePath();
+
+                // --- DECORATIONS (all symmetric: each (x,y) paired with (2000-x,1000-y)) ---
+                const deco = this.add.graphics().setDepth(-15);
+
+                // Rocks
+                const rocks = [
+                    [300,470,14],[1700,530,14],  // symmetric pair
+                    [250,580,16],[1750,420,16],
+                    [350,650,12],[1650,350,12],
+                    [400,400,10],[1600,600,10],
+                    [280,720,12],[1720,280,12],
+                    [450,530,10],[1550,470,10],
+                    [850,300,10],[1150,700,10],  // near river
+                    [900,400,8],[1100,600,8]
+                ];
+                for (const [rx, ry, rs] of rocks) {
+                    deco.fillStyle(0x4a5568, 0.7);
+                    deco.fillCircle(rx, ry, rs);
+                    deco.lineStyle(1, 0x374151, 0.5);
+                    deco.strokeCircle(rx, ry, rs);
+                }
+
+                // Grass/Bushes
+                const grass = [
+                    [320,500,22],[1680,500,22],
+                    [350,620,18],[1650,380,18],
+                    [260,420,16],[1740,580,16],
+                    [400,740,14],[1600,260,14],
+                    [850,380,14],[1150,620,14],  // near river
+                    [950,440,12],[1050,560,12]
+                ];
+                for (const [gx, gy, gr] of grass) {
+                    deco.fillStyle(0x2d5a3f, 0.5);
+                    deco.fillEllipse(gx, gy, gr * 2, gr * 1.2);
+                    deco.fillStyle(0x3a7a52, 0.3);
+                    deco.fillEllipse(gx + 3, gy - 2, gr * 1.4, gr * 0.8);
+                }
+
+                // Trees
+                const trees = [
+                    [220,460,7],[1780,540,7],
+                    [280,630,8],[1720,370,8],
+                    [350,380,6],[1650,620,6],
+                    [420,700,6],[1580,300,6],
+                    [500,550,5],[1500,450,5],
+                    [800,300,5],[1200,700,5]
+                ];
+                for (const [tx, ty, tr] of trees) {
+                    deco.fillStyle(0x5c3317, 0.6);
+                    deco.fillRect(tx - 2, ty, 4, tr * 2);
+                    deco.fillStyle(0x1e5631, 0.6);
+                    deco.fillCircle(tx, ty - 2, tr * 1.5);
+                    deco.fillStyle(0x27723b, 0.4);
+                    deco.fillCircle(tx + 3, ty - 4, tr);
+                }
+
+                // Jungle camp markers (symmetric)
+                const campMarkers = [
+                    [300,500],[1700,500],  // Wolves / Golem
+                    [280,700],[1720,300],  // Raptor / Bear
+                    [800,350],[1200,650]   // Drake / Baron
+                ];
+                for (const [cx, cy] of campMarkers) {
+                    deco.lineStyle(2, 0x9ca3af, 0.2);
+                    deco.strokeCircle(cx, cy, 30);
+                    deco.fillStyle(0x374151, 0.15);
+                    deco.fillCircle(cx, cy, 30);
+                }
+            }
+
+            createEntity(x, y, color, hp, team, type, size, isAI = true, role = null, lane = null) {
+                let tex = 'circle';
+                if (type === 'hero' && role) tex = 'hero_' + role;
+                else if (type === 'minion') tex = 'minion_tex';
+                else if (type === 'turret' || type === 'base') tex = 'turret_tex';
+                
+                let sprite = this.physics.add.sprite(x, y, tex);
+                sprite.setTint(color);
+                sprite.setDisplaySize(size, size);
+                sprite.setCollideWorldBounds(true);
+                sprite.entityId = ++entitySeq;
+
+                sprite.customData = {
+                    team, type, isAI, role,
+                    hp, maxHp: hp, attackCd: 0,
+                    skill1Cd: 0, skill2Cd: 0, skill3Cd: 0,
+                    targetX: x, targetY: y, spawnX: x, spawnY: y,
+                    kills: 0, deaths: 0, assists: 0,
+                    recentDamage: [],
+                    lane, laneWaypointIndex: 0,
+                    lockedTargetId: null,
+                    respawnDelayMs: type === 'hero' ? 5000 : 0,
+                    selectedTargetId: null,
+
+                    // Level system
+                    level: 1,
+                    xp: 0,
+                    skillPoints: 1, // Start with 1 SP at level 1
+                    skillLevels: { 1: 0, 2: 0, 3: 0 },
+                    bonusAttack: 0,
+                    bonusSpeed: 0,
+                    bonusMaxHp: 0,
+
+                    // Buff tracking
+                    stealthTimer: 0,
+                    nextAtkBoosted: false
+                };
+
+                if (type === 'hero' || type === 'minion') {
+                    let stats = type === 'hero' ? Object.assign({}, ROLES[role]) : { range: 28, speed: 28, attack: 12 };
+                    if (type === 'hero') stats.speed = Math.floor(stats.speed * 1.15); // Global temp movement speed buff
+                    
+                    sprite.customData.baseAttack = stats.attack;
+                    sprite.customData.baseSpeed = stats.speed;
+                    sprite.customData.baseRange = stats.range;
+                    sprite.customData.range = stats.range;
+                    sprite.customData.speed = stats.speed;
+                    sprite.customData.attack = stats.attack;
+
+                    if (type === 'hero') {
+                        // AI auto-distribute skill points at creation
+                        if (isAI) {
+                            this.aiAutoSkillUp(sprite);
+                        }
+                        sprite.kdaText = this.add.text(x, y - size / 2 - 34, '', {
+                            fontSize: '10px', fontStyle: 'bold', color: '#ffffff',
+                            align: 'center', stroke: '#000000', strokeThickness: 3
+                        }).setOrigin(0.5).setDepth(200);
+                    }
+                } else if (type === 'turret') {
+                    sprite.customData.range = 55;
+                    sprite.customData.attack = 65;
+                }
+
+                this.entities.push(sprite);
+
+                if (type === 'minion') {
+                    this.initializeMinionLaneProgress(sprite);
+                }
+
+                return sprite;
+            }
+
+            // AI auto-levels skills
+            aiAutoSkillUp(hero) {
+                const data = hero.customData;
+                while (data.skillPoints > 0) {
+                    // Priority: if level >= 4 and ult available, upgrade ult first
+                    if (data.level >= ULT_UNLOCK_LEVEL && data.skillLevels[3] < SKILL_MAX_LEVELS[3] && ULT_UPGRADE_LEVELS.includes(data.level)) {
+                        if (data.skillLevels[3] < Math.floor((data.level - ULT_UNLOCK_LEVEL) / 4) + 1) {
+                            data.skillLevels[3]++;
+                            data.skillPoints--;
+                            continue;
+                        }
+                    }
+                    // Then alternate skill 1 and 2
+                    if (data.skillLevels[1] <= data.skillLevels[2] && data.skillLevels[1] < SKILL_MAX_LEVELS[1]) {
+                        data.skillLevels[1]++;
+                        data.skillPoints--;
+                    } else if (data.skillLevels[2] < SKILL_MAX_LEVELS[2]) {
+                        data.skillLevels[2]++;
+                        data.skillPoints--;
+                    } else if (data.skillLevels[1] < SKILL_MAX_LEVELS[1]) {
+                        data.skillLevels[1]++;
+                        data.skillPoints--;
+                    } else {
+                        break; // All maxed
+                    }
+                }
+            }
+
+            // Level up a hero
+            heroLevelUp(hero) {
+                const data = hero.customData;
+                if (data.level >= MAX_LEVEL) return;
+
+                data.level++;
+                data.skillPoints++;
+
+                const roleData = ROLES[data.role];
+                // Apply level-up stat bonuses
+                data.bonusMaxHp += roleData.hpPerLvl;
+                data.bonusAttack += roleData.atkPerLvl;
+                data.bonusSpeed += roleData.spdPerLvl;
+
+                // Recalculate stats
+                data.maxHp = roleData.hp + data.bonusMaxHp;
+                data.attack = roleData.attack + data.bonusAttack;
+                data.speed = roleData.speed + data.bonusSpeed;
+                data.hp = Math.min(data.hp + roleData.hpPerLvl, data.maxHp); // Heal by the HP gained
+                data.xp = 0;
+
+                // AI auto-distributes skill points
+                if (data.isAI) {
+                    this.aiAutoSkillUp(hero);
+                }
+
+                // Show level up effect
+                if (!data.isAI) {
+                    this.updateSkillBarUI();
+                }
+            }
+
+            grantXP(hero, amount) {
+                const data = hero.customData;
+                if (data.level >= MAX_LEVEL) return;
+                data.xp += amount;
+                const needed = xpForLevel(data.level);
+                while (data.xp >= needed && data.level < MAX_LEVEL) {
+                    data.xp -= xpForLevel(data.level);
+                    this.heroLevelUp(hero);
+                }
+            }
+
+            spawnMinionWave() {
+                const lanes = ['top', 'mid', 'bottom'];
+                const offsets = [[-24, -20], [-12, -10], [0, 0], [12, 10], [24, 20]];
+
+                const minionBaseHp = 200;
+                const blueHp = minionBaseHp + Math.floor(this.teamStats.blue.gold * 0.1);
+                const redHp = minionBaseHp + Math.floor(this.teamStats.red.gold * 0.1);
+
+                for (const lane of lanes) {
+                    for (let i = 0; i < 5; i++) {
+                        const [ox, oy] = offsets[i];
+                        let mBlue = this.createEntity(this.blueBase.x + ox, this.blueBase.y + oy, 0x60a5fa, blueHp, 'blue', 'minion', 15, true, null, lane);
+                        let mRed = this.createEntity(this.redBase.x - ox, this.redBase.y - oy, 0xf87171, redHp, 'red', 'minion', 15, true, null, lane);
+                        
+                        mBlue.customData.baseAttack += Math.floor(this.teamStats.blue.gold * 0.01);
+                        mBlue.customData.attack = mBlue.customData.baseAttack;
+                        mRed.customData.baseAttack += Math.floor(this.teamStats.red.gold * 0.01);
+                        mRed.customData.attack = mRed.customData.baseAttack;
+                    }
+                }
+            }
+
+            // ==========================================
+            // SKILL EXECUTION
+            // ==========================================
+            usePlayerSpell() {
+                if (!this.player || !this.player.active) return;
+                const data = this.player.customData;
+                if (data.spellCd > 0) return;
+
+                const spellDef = BATTLE_SPELLS[selectedSpell];
+                if (!spellDef) return;
+
+                if (selectedSpell === 'flicker') {
+                    const targetAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, this.input.activePointer.worldX, this.input.activePointer.worldY);
+                    this.player.x += Math.cos(targetAngle) * 150;
+                    this.player.y += Math.sin(targetAngle) * 150;
+                    this.player.x = Phaser.Math.Clamp(this.player.x, 10, this.MAP_W - 10);
+                    this.player.y = Phaser.Math.Clamp(this.player.y, 10, this.MAP_H - 10);
+                    data.targetX = this.player.x;
+                    data.targetY = this.player.y;
+                    this.showClickIndicator(this.player.x, this.player.y, 0xeab308);
+                } else if (selectedSpell === 'heal') {
+                    const healAmt = data.maxHp * 0.25;
+                    data.hp = Math.min(data.maxHp, data.hp + healAmt);
+                    this.showDamageText(this.player, `+${Math.floor(healAmt)}`, 0x4ade80);
+                    for (let e of this.entities) {
+                        if (e.active && e.customData.team === data.team && e.customData.type === 'hero' && e !== this.player) {
+                            if (Phaser.Math.Distance.Between(this.player.x, this.player.y, e.x, e.y) <= 200) {
+                                e.customData.hp = Math.min(e.customData.maxHp, e.customData.hp + (e.customData.maxHp * 0.15));
+                                this.showDamageText(e, `+${Math.floor(e.customData.maxHp * 0.15)}`, 0x4ade80);
+                            }
+                        }
+                    }
+                } else if (selectedSpell === 'sprint') {
+                    data.speed += 30;
+                    this.time.delayedCall(8000, () => { data.speed -= 30; });
+                } else if (selectedSpell === 'execute') {
+                    let execTarget = null; let bestHp = Infinity;
+                    for (let e of this.entities) {
+                        if (e.active && e.customData.team !== data.team && e.customData.type === 'hero') {
+                            if (Phaser.Math.Distance.Between(this.player.x, this.player.y, e.x, e.y) <= 120) {
+                                if (e.customData.hp < bestHp) { bestHp = e.customData.hp; execTarget = e; }
+                            }
+                        }
+                    }
+                    if (execTarget) {
+                        const trueDmg = 300 + (data.level * 40);
+                        this.applyDamage(execTarget, trueDmg, this.player);
+                        this.showDamageText(execTarget, `-${Math.floor(trueDmg)}`, 0xffffff);
+                    } else {
+                        return; // No target
+                    }
+                }
+
+                data.spellCd = spellDef.cd;
+                data.maxSpellCd = spellDef.cd;
+            }
+
+            usePlayerSkill(skillNum) {
+                if (!this.player || !this.player.active) return;
+                
+                let targetPos = null;
+                const lockedId = this.player.customData.selectedTargetId;
+                if (lockedId) {
+                    const lockedEnt = this.findEntityById(lockedId);
+                    if (lockedEnt && lockedEnt.active) {
+                        targetPos = { x: lockedEnt.x, y: lockedEnt.y };
+                    }
+                }
+                
+                if (!targetPos) {
+                    const p = this.input.activePointer;
+                    targetPos = { x: p.worldX, y: p.worldY };
+                }
+                
+                this.executeSkill(this.player, skillNum, targetPos);
+            }
+
+            executeSkill(hero, skillNum, targetOrPointer) {
+                const data = hero.customData;
+                const sLv = data.skillLevels[skillNum];
+                if (sLv <= 0) return; // Skill not learned
+
+                const roleData = ROLES[data.role];
+                const skillDef = roleData.skills[skillNum];
+                if (!skillDef) return;
+
+                // Check cooldown
+                const cdKey = `skill${skillNum}Cd`;
+                if (data[cdKey] > 0) return;
+
+                const tx = targetOrPointer.x;
+                const ty = targetOrPointer.y;
+
+                switch (skillDef.type) {
+                    case 'skillshot': {
+                        const dmg = getSkillDamage(skillDef, sLv);
+                        const range = skillDef.range || 200;
+                        const dist = Phaser.Math.Distance.Between(hero.x, hero.y, tx, ty);
+                        let castX = tx, castY = ty;
+                        if (dist > range) {
+                            const angle = Phaser.Math.Angle.Between(hero.x, hero.y, tx, ty);
+                            castX = hero.x + Math.cos(angle) * range;
+                            castY = hero.y + Math.sin(angle) * range;
+                        }
+                        this.shootBullet(hero, { x: castX, y: castY }, dmg, true);
+                        break;
+                    }
+                    case 'melee_aoe':
+                    case 'aoe_target': {
+                        const dmg = getSkillDamage(skillDef, sLv);
+                        const range = skillDef.range || 100;
+                        // Damage all enemies in range
+                        for (let e of this.entities) {
+                            if (!e.active || e.customData.team === data.team) continue;
+                            const dist = Phaser.Math.Distance.Between(hero.x, hero.y, e.x, e.y);
+                            if (dist <= range) {
+                                this.applyDamage(e, dmg, hero);
+                                if (e.customData.hp <= 0 && e.active) {
+                                    this.handleKillAndReward(e, hero);
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    case 'dash':
+                    case 'dash_attack': {
+                        const dashDist = skillDef.baseDist ? (skillDef.baseDist + (skillDef.distPerLvl || 0) * (sLv - 1)) : 100;
+                        const angle = Phaser.Math.Angle.Between(hero.x, hero.y, tx, ty);
+                        hero.x += Math.cos(angle) * dashDist;
+                        hero.y += Math.sin(angle) * dashDist;
+                        hero.x = Phaser.Math.Clamp(hero.x, 10, this.MAP_W - 10);
+                        hero.y = Phaser.Math.Clamp(hero.y, 10, this.MAP_H - 10);
+                        data.targetX = hero.x;
+                        data.targetY = hero.y;
+                        if (skillDef.type === 'dash_attack') {
+                            const dmg = getSkillDamage(skillDef, sLv);
+                            for (let e of this.entities) {
+                                if (!e.active || e.customData.team === data.team) continue;
+                                const dist = Phaser.Math.Distance.Between(hero.x, hero.y, e.x, e.y);
+                                if (dist <= 60) {
+                                    this.applyDamage(e, dmg, hero);
+                                    if (e.customData.hp <= 0 && e.active) {
+                                        this.handleKillAndReward(e, hero);
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    case 'self_buff': {
+                        const healAmt = getSkillHeal(skillDef, sLv);
+                        data.hp = Math.min(data.maxHp, data.hp + healAmt);
+                        data.speed += 8; // Temp speed boost
+                        this.time.delayedCall(3000, () => { data.speed -= 8; });
+                        break;
+                    }
+                    case 'stealth_boost': {
+                        data.speed += 14;
+                        data.nextAtkBoosted = true;
+                        data.stealthTimer = 3;
+                        this.time.delayedCall(3000, () => { data.speed -= 14; });
+                        break;
+                    }
+                    case 'heal': {
+                        const healAmt = getSkillHeal(skillDef, sLv);
+                        data.hp = Math.min(data.maxHp, data.hp + healAmt);
+                        break;
+                    }
+                    case 'mega_heal': {
+                        const healAmt = getSkillHeal(skillDef, sLv);
+                        data.hp = Math.min(data.maxHp, data.hp + healAmt);
+                        // Also heal nearby allies
+                        for (let e of this.entities) {
+                            if (!e.active || e.customData.team !== data.team || e === hero) continue;
+                            if (e.customData.type !== 'hero') continue;
+                            const dist = Phaser.Math.Distance.Between(hero.x, hero.y, e.x, e.y);
+                            if (dist <= 150) {
+                                e.customData.hp = Math.min(e.customData.maxHp, e.customData.hp + healAmt * 0.5);
+                            }
+                        }
+                        break;
+                    }
+                    case 'aoe_ult': {
+                        const dmg = getSkillDamage(skillDef, sLv);
+                        const range = skillDef.range || 120;
+                        // Center on target position (clamped to range)
+                        const dist = Phaser.Math.Distance.Between(hero.x, hero.y, tx, ty);
+                        let cx = tx, cy = ty;
+                        if (dist > range) {
+                            const a = Phaser.Math.Angle.Between(hero.x, hero.y, tx, ty);
+                            cx = hero.x + Math.cos(a) * range;
+                            cy = hero.y + Math.sin(a) * range;
+                        }
+                        for (let e of this.entities) {
+                            if (!e.active || e.customData.team === data.team) continue;
+                            const d = Phaser.Math.Distance.Between(cx, cy, e.x, e.y);
+                            if (d <= range) {
+                                this.applyDamage(e, dmg, hero);
+                                if (e.customData.hp <= 0 && e.active) {
+                                    this.handleKillAndReward(e, hero);
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    case 'burst_ult': {
+                        const dmg = getSkillDamage(skillDef, sLv);
+                        const range = skillDef.range || 200;
+                        // Fire 3 rapid shots
+                        for (let burst = 0; burst < 3; burst++) {
+                            this.time.delayedCall(burst * 150, () => {
+                                if (!hero.active) return;
+                                const angle = Phaser.Math.Angle.Between(hero.x, hero.y, tx, ty);
+                                const spreadAngle = angle + (burst - 1) * 0.12;
+                                const bx = hero.x + Math.cos(spreadAngle) * range;
+                                const by = hero.y + Math.sin(spreadAngle) * range;
+                                this.shootBullet(hero, { x: bx, y: by }, Math.floor(dmg / 3), true);
+                            });
+                        }
+                        break;
+                    }
+                    case 'execute_ult': {
+                        const dmg = getSkillDamage(skillDef, sLv);
+                        const range = skillDef.range || 80;
+                        // Dash to closest enemy and execute
+                        let bestTarget = null, bestDist = Infinity;
+                        for (let e of this.entities) {
+                            if (!e.active || e.customData.team === data.team) continue;
+                            if (e.customData.type === 'base') continue;
+                            const d = Phaser.Math.Distance.Between(hero.x, hero.y, e.x, e.y);
+                            if (d <= range && d < bestDist) {
+                                bestDist = d;
+                                bestTarget = e;
+                            }
+                        }
+                        if (bestTarget) {
+                            hero.x = bestTarget.x;
+                            hero.y = bestTarget.y;
+                            data.targetX = hero.x;
+                            data.targetY = hero.y;
+                            // Bonus damage on low HP targets
+                            const bonusMult = bestTarget.customData.hp < bestTarget.customData.maxHp * 0.3 ? 2 : 1;
+                            this.applyDamage(bestTarget, dmg * bonusMult, hero);
+                            if (bestTarget.customData.hp <= 0 && bestTarget.active) {
+                                this.handleKillAndReward(bestTarget, hero);
+                            }
+                        }
+                        break;
+                    }
+                }
+
+                data[cdKey] = getSkillCooldown(skillDef, sLv);
+            }
+
+            // Handle kill + reward (XP, gold, respawn)
+            handleKillAndReward(victim, killer) {
+                this.handleDeath(victim, killer);
+
+                const victimType = victim.customData.type;
+                const xpAmt = victimType === 'jungle' ? (victim.customData.jungleXp || 50) : (XP_REWARDS[victimType] || 20);
+
+                // Give XP to killer (if hero)
+                if (killer && killer.customData && killer.customData.type === 'hero') {
+                    this.grantXP(killer, xpAmt);
+                }
+
+                // Give XP to nearby allied heroes (assist XP)
+                for (let e of this.entities) {
+                    if (!e.active || e === killer) continue;
+                    if (e.customData.type !== 'hero') continue;
+                    if (killer && e.customData.team === killer.customData.team) {
+                        const distToKill = Phaser.Math.Distance.Between(e.x, e.y, victim.x, victim.y);
+                        if (distToKill <= 250) {
+                            this.grantXP(e, Math.floor(xpAmt * 0.5));
+                        }
+                    }
+                }
+
+                // Gold for kills tracks into Team Gold Reserves to buff minions
+                let goldGained = 0;
+                if (victimType === 'jungle') {
+                    const jungleGold = victim.customData.jungleGold || 50;
+                    goldGained = jungleGold;
+                    if (killer && killer.customData) {
+                        this.teamStats[killer.customData.team].gold += goldGained;
+                        if (killer.customData.team === 'blue' || (killer === this.player)) {
+                            playerGold += jungleGold;
+                            updateGoldUI();
+                        }
+                    }
+                } else {
+                    const goldAward = (victimType === 'hero' ? 300 : (victimType === 'turret' ? 150 : 25));
+                    goldGained = goldAward;
+                    const killerTeam = victim.customData.team === 'red' ? 'blue' : 'red';
+                    this.teamStats[killerTeam].gold += goldGained;
+                    
+                    if (victim.customData.team === 'red') {
+                        playerGold += goldAward;
+                        updateGoldUI();
+                    }
+                }
+
+                if (victim.customData.type === 'hero') {
+                    const respawnDelay = victim.customData.respawnDelayMs || 5000;
+                    victim.customData.respawnDelayMs = Math.min(respawnDelay + 3000, 30000);
+                    victim.customData.respawnTimeEnds = Date.now() + respawnDelay;
+                    this.time.delayedCall(respawnDelay, () => {
+                        victim.setActive(true).setVisible(true); victim.body.enable = true;
+                        victim.customData.hp = victim.customData.maxHp;
+                        victim.x = victim.customData.spawnX + (Math.random() - 0.5) * 40;
+                        victim.y = victim.customData.spawnY + (Math.random() - 0.5) * 40;
+                        victim.customData.targetX = victim.x;
+                        victim.customData.targetY = victim.y;
+                        if (victim.kdaText) victim.kdaText.setVisible(true);
+                    });
+                }
+            }
+
+            updateSkillBarLabels() {
+                const roleData = ROLES[selectedRole];
+                if (!roleData) return;
+                document.getElementById('skill1-label').innerText = roleData.skills[1].name;
+                document.getElementById('skill2-label').innerText = roleData.skills[2].name;
+                document.getElementById('skill3-label').innerText = roleData.skills[3].name;
+            }
+
+            updateSkillBarUI() {
+                if (!this.player) return;
+                const data = this.player.customData;
+                
+                // Respawn Timer Logic
+                const overlay = document.getElementById('respawn-overlay');
+                if (!this.player.active && data.respawnTimeEnds) {
+                    const remaining = Math.max(0, Math.ceil((data.respawnTimeEnds - Date.now()) / 1000));
+                    overlay.classList.add('opacity-100');
+                    document.getElementById('respawn-timer').innerText = remaining;
+                } else {
+                    overlay.classList.remove('opacity-100');
+                }
+
+                if (!this.player.active) return;
+                const roleData = ROLES[data.role];
+                if (!roleData) return;
+
+                // Update role icon and name if needed
+                const roleIcon = document.getElementById('player-role-icon');
+                const roleName = document.getElementById('player-role-name');
+                if (roleIcon) roleIcon.innerText = roleData.icon;
+                if (roleName) roleName.innerText = data.role;
+
+                // Update level display
+                document.getElementById('player-level').innerText = data.level;
+
+                // XP bar
+                const needed = xpForLevel(data.level);
+                const xpPct = data.level >= MAX_LEVEL ? 100 : Math.min(100, (data.xp / needed) * 100);
+                const xpBar = document.getElementById('xp-bar');
+                if (xpBar) xpBar.style.width = `${xpPct}%`;
+                const xpTxt = document.getElementById('xp-text');
+                if (xpTxt) xpTxt.innerText = data.level >= MAX_LEVEL ? 'MAX' : `${data.xp} / ${needed}`;
+
+                // Skill points
+                const spTxt = document.getElementById('sp-text');
+                if (spTxt) spTxt.innerText = data.skillPoints;
+
+                // Skill level badges
+                document.getElementById('lv-q').innerText = data.skillLevels[1] > 0 ? `Lv.${data.skillLevels[1]}` : '-';
+                document.getElementById('lv-w').innerText = data.skillLevels[2] > 0 ? `Lv.${data.skillLevels[2]}` : '-';
+                document.getElementById('lv-r').innerText = data.skillLevels[3] > 0 ? `Lv.${data.skillLevels[3]}` : '🔒';
+
+                // Show/hide upgrade buttons
+                const canUpQ = data.skillPoints > 0 && data.skillLevels[1] < SKILL_MAX_LEVELS[1];
+                const canUpW = data.skillPoints > 0 && data.skillLevels[2] < SKILL_MAX_LEVELS[2];
+                const maxUltLv = data.level >= ULT_UNLOCK_LEVEL ? Math.min(SKILL_MAX_LEVELS[3], Math.floor((data.level - ULT_UNLOCK_LEVEL) / 4) + 1) : 0;
+                const canUpR = data.skillPoints > 0 && data.skillLevels[3] < maxUltLv;
+
+                document.getElementById('upgrade-q').classList.toggle('show', canUpQ);
+                document.getElementById('upgrade-w').classList.toggle('show', canUpW);
+                document.getElementById('upgrade-r').classList.toggle('show', canUpR);
+
+                // Cooldown overlays
+                const s1Cd = roleData.skills[1].cd;
+                const s2Cd = roleData.skills[2].cd;
+                const s3Cd = roleData.skills[3].cd;
+                document.getElementById('cd-q').style.height = `${Math.max(0, data.skill1Cd / s1Cd) * 100}%`;
+                document.getElementById('cd-w').style.height = `${Math.max(0, data.skill2Cd / s2Cd) * 100}%`;
+                document.getElementById('cd-r').style.height = `${Math.max(0, data.skill3Cd / s3Cd) * 100}%`;
+                
+                if (data.maxSpellCd) {
+                    document.getElementById('cd-spell').style.height = `${Math.max(0, (data.spellCd || 0) / data.maxSpellCd) * 100}%`;
+                }
+            }
+
+            drawMinimap() {
+                const canvas = document.getElementById('minimap-canvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const mw = 220, mh = 110;
+                const sx = mw / this.MAP_W, sy = mh / this.MAP_H;
+
+                // Background
+                ctx.fillStyle = '#0f171e';
+                ctx.fillRect(0, 0, mw, mh);
+
+                // River
+                ctx.fillStyle = 'rgba(30,70,90,0.3)';
+                ctx.beginPath();
+                ctx.moveTo(600*sx, 150*sy); ctx.lineTo(1400*sx, 850*sy);
+                ctx.lineTo(1300*sx, 900*sy); ctx.lineTo(500*sx, 200*sy);
+                ctx.closePath(); ctx.fill();
+
+                // Lanes (symmetric)
+                ctx.strokeStyle = 'rgba(100,140,110,0.4)';
+                ctx.lineWidth = 2;
+                // Top: left edge → top edge
+                ctx.beginPath(); ctx.moveTo(70*sx,850*sy); ctx.lineTo(70*sx,70*sy); ctx.lineTo(1930*sx,70*sy); ctx.stroke();
+                // Bot: bottom edge → right edge (mirror)
+                ctx.beginPath(); ctx.moveTo(100*sx,930*sy); ctx.lineTo(1930*sx,930*sy); ctx.lineTo(1930*sx,150*sy); ctx.stroke();
+                // Mid: diagonal through center
+                ctx.beginPath(); ctx.moveTo(150*sx,850*sy); ctx.lineTo(1000*sx,500*sy); ctx.lineTo(1850*sx,150*sy); ctx.stroke();
+
+                // Bases
+                ctx.fillStyle = '#2563eb';
+                ctx.beginPath(); ctx.arc(100*sx, 900*sy, 6, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath(); ctx.arc(1900*sx, 100*sy, 6, 0, Math.PI*2); ctx.fill();
+
+                // Entities
+                for (const e of this.entities) {
+                    if (!e.active) continue;
+                    const d = e.customData;
+                    const mx = e.x * sx, my = e.y * sy;
+
+                    if (d.type === 'turret') {
+                        ctx.fillStyle = d.team === 'blue' ? '#3b82f6' : '#ef4444';
+                        ctx.fillRect(mx - 2, my - 2, 4, 4);
+                    } else if (d.type === 'hero') {
+                        if (!d.isAI && d.team === 'blue') {
+                            // Player - white with glow
+                            ctx.fillStyle = '#ffffff';
+                            ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI*2); ctx.fill();
+                            ctx.strokeStyle = '#fbbf24';
+                            ctx.lineWidth = 1;
+                            ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI*2); ctx.stroke();
+                        } else {
+                            ctx.fillStyle = d.team === 'blue' ? '#60a5fa' : '#f87171';
+                            ctx.beginPath(); ctx.arc(mx, my, 3, 0, Math.PI*2); ctx.fill();
+                        }
+                    } else if (d.type === 'minion') {
+                        ctx.fillStyle = d.team === 'blue' ? 'rgba(96,165,250,0.5)' : 'rgba(248,113,113,0.5)';
+                        ctx.fillRect(mx - 1, my - 1, 2, 2);
+                    } else if (d.type === 'jungle') {
+                        ctx.fillStyle = '#fbbf24';
+                        ctx.beginPath(); ctx.arc(mx, my, 2.5, 0, Math.PI*2); ctx.fill();
+                    }
+                }
+
+                // Camera viewport rectangle
+                const cam = this.cameras.main;
+                const vx = cam.scrollX * sx, vy = cam.scrollY * sy;
+                const vw = 1200 * sx, vh = 600 * sy;
+                ctx.strokeStyle = 'rgba(250,204,21,0.6)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(vx, vy, vw, vh);
+            }
+
+            showClickIndicator(x, y, color) {
+                const marker = this.add.circle(x, y, 6, color, 0.8);
+                marker.setDepth(100);
+                this.tweens.add({
+                    targets: marker,
+                    scale: 3,
+                    alpha: 0,
+                    duration: 350,
+                    onComplete: () => marker.destroy()
+                });
+            }
+
+            update(time, delta) {
+                let dt = delta / 1000;
+                this.hpGraphics.clear();
+                
+                // Recall checks
+                if (this.player && this.player.customData.recalling) {
+                     const data = this.player.customData;
+                     if (data.hp < data.lastRecallHp || data.targetX !== data.recallStartX || data.targetY !== data.recallStartY) {
+                         data.recalling = false;
+                         this.showKillAnnouncement('Recall Cancelled', 'System', 'system');
+                     }
+                }
+                this.rangeGraphics.clear();
+
+                if (this.gameOver) return;
+                if (!this.blueBase.active) { this.showGameOver('DEFEAT!'); return; }
+                if (!this.redBase.active) { this.showGameOver('VICTORY!'); return; }
+
+                // Clean up dead entities
+                this.entities = this.entities.filter(e => e.active || (e.customData && (e.customData.type === 'hero' || e.customData.type === 'jungle')));
+
+                const hpB = document.getElementById('hp-blue'); if (hpB) hpB.style.width = `${Math.max(0, this.blueBase.customData.hp) / this.blueBase.customData.maxHp * 100}%`;
+                const hpR = document.getElementById('hp-red'); if (hpR) hpR.style.width = `${Math.max(0, this.redBase.customData.hp) / this.redBase.customData.maxHp * 100}%`;
+                const kdaB = document.getElementById('kda-blue'); if (kdaB) kdaB.innerText = `${this.teamStats.blue.kills} / ${this.teamStats.blue.deaths} / ${this.teamStats.blue.assists}`;
+                const kdaR = document.getElementById('kda-red'); if (kdaR) kdaR.innerText = `${this.teamStats.red.kills} / ${this.teamStats.red.deaths} / ${this.teamStats.red.assists}`;
+                const sb = document.getElementById('score-blue'); if (sb) sb.innerText = this.teamStats.blue.kills;
+                const sr = document.getElementById('score-red'); if (sr) sr.innerText = this.teamStats.red.kills;
+
+                this.updateRosterUI();
+
+                // Game timer
+                const elapsed = Math.floor((Date.now() - this.gameStartTime) / 1000);
+                const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                const secs = String(elapsed % 60).padStart(2, '0');
+                document.getElementById('game-timer').innerText = `${mins}:${secs}`;
+
+                // Update player skill bar UI
+                this.updateSkillBarUI();
+
+                // Draw minimap
+                this.drawMinimap();
+
+                for (let i = this.entities.length - 1; i >= 0; i--) {
+                    let ent = this.entities[i];
+                    let data = ent.customData;
+                    
+                    if (!ent.active) {
+                        // Cleanup dead minions/projectiles to prevent memory bloat (the "stak" fix)
+                        if (data && (data.type === 'minion' || data.type === 'projectile')) {
+                            ent.destroy();
+                            this.entities.splice(i, 1);
+                        }
+                        continue;
+                    }
+
+                    // Update orientation based on movement (merged loop)
+                    if (ent.body && (Math.abs(ent.body.velocity.x) > 1 || Math.abs(ent.body.velocity.y) > 1)) {
+                        ent.rotation = Math.atan2(ent.body.velocity.y, ent.body.velocity.x);
+                    }
+
+                    // Separation logic (prevent stacking/stak)
+                    // Only heroes and minions push each other
+                    if (data.type === 'hero' || data.type === 'minion') {
+                        for (let j = 0; j < this.entities.length; j++) {
+                            let other = this.entities[j];
+                            if (other === ent || !other.active || (other.customData.type !== 'hero' && other.customData.type !== 'minion')) continue;
+                            let dist = Phaser.Math.Distance.Between(ent.x, ent.y, other.x, other.y);
+                            let minDist = (ent.displayWidth + other.displayWidth) * 0.4;
+                            if (dist < minDist && dist > 0) {
+                                let angle = Phaser.Math.Angle.Between(other.x, other.y, ent.x, ent.y);
+                                let push = (minDist - dist) * 0.05;
+                                ent.x += Math.cos(angle) * push;
+                                ent.y += Math.sin(angle) * push;
+                            }
+                        }
+                    }
+
+                    // Reduce cooldowns
+                    if (data.attackCd > 0) data.attackCd -= dt;
+                    if (data.skill1Cd > 0) data.skill1Cd -= dt;
+                    if (data.skill2Cd > 0) data.skill2Cd -= dt;
+                    if (data.skill3Cd > 0) data.skill3Cd -= dt;
+                    if (data.spellCd > 0) data.spellCd -= dt;
+                    if (data.stealthTimer > 0) data.stealthTimer -= dt;
+
+                    // Healing at base
+                    if (data.type === 'hero' && data.hp < data.maxHp) {
+                        let myBase = data.team === 'blue' ? this.blueBase : this.redBase;
+                        if (myBase && myBase.active) {
+                            let distToBase = Phaser.Math.Distance.Between(ent.x, ent.y, myBase.x, myBase.y);
+                            if (distToBase < 120) {
+                                data.hp = Math.min(data.maxHp, data.hp + (data.maxHp * 0.08 * dt));
+                            }
+                        }
+                    }
+
+                    // HP Bar
+                    let barW = ent.displayWidth * 1.5;
+                    this.hpGraphics.fillStyle(0x1f2937, 1);
+                    this.hpGraphics.fillRect(ent.x - barW / 2 - 1, ent.y - ent.displayHeight / 2 - 16, barW + 2, 7);
+                    this.hpGraphics.fillStyle(0xdc2626, 1);
+                    this.hpGraphics.fillRect(ent.x - barW / 2, ent.y - ent.displayHeight / 2 - 15, barW, 5);
+                    this.hpGraphics.fillStyle(0x22c55e, 1);
+                    this.hpGraphics.fillRect(ent.x - barW / 2, ent.y - ent.displayHeight / 2 - 15, barW * Math.max(0, data.hp / data.maxHp), 5);
+
+                    // Range circle
+                    if (data.range && data.type !== 'base') {
+                        let rangeColor = data.team === 'blue' ? 0x60a5fa : 0xf87171;
+                        let alpha = 0.06;
+                        let lineWidth = 1;
+                        if (data.type === 'turret') { alpha = 0.1; lineWidth = 2; }
+                        if (data.type === 'hero' && !data.isAI) { rangeColor = 0xfacc15; alpha = 0.15; lineWidth = 2; }
+                        this.rangeGraphics.lineStyle(lineWidth, rangeColor, alpha * 2);
+                        this.rangeGraphics.strokeCircle(ent.x, ent.y, data.range);
+                        this.rangeGraphics.fillStyle(rangeColor, alpha);
+                        this.rangeGraphics.fillCircle(ent.x, ent.y, data.range);
+                    }
+
+                    // Selected target indicator
+                    if (this.player && this.player.active && this.player.customData.selectedTargetId === ent.entityId) {
+                        this.rangeGraphics.lineStyle(3, 0xffd54a, 1);
+                        this.rangeGraphics.strokeCircle(ent.x, ent.y, ent.displayWidth * 0.9);
+                    }
+
+                    // KDA text with level
+                    if (ent.kdaText) {
+                        if (data.type === 'hero') {
+                            ent.kdaText.setVisible(true);
+                            ent.kdaText.setPosition(ent.x, ent.y - ent.displayHeight / 2 - 30);
+                            let nameColor = data.team === 'blue' ? '#4ade80' : '#f87171';
+                            ent.kdaText.setColor(nameColor);
+                            ent.kdaText.setText(`${data.role} Lv${data.level}${data.isAI ? '' : ' (You)'}\n${data.kills}/${data.deaths}/${data.assists}`);
+                        } else {
+                            ent.kdaText.setVisible(false);
+                        }
+                    }
+
+                    // Player indicator
+                    if (data.type === 'hero' && !data.isAI) {
+                        this.hpGraphics.fillStyle(0xffffff, 1);
+                        this.hpGraphics.fillRect(ent.x - 8, ent.y + ent.displayHeight / 2 + 4, 16, 8);
+                    }
+
+                    // --- COMMANDER OVERRIDE MEMORY ---
+                    const cmd = window.activeCommand && (Date.now() - window.activeCommand.time < 15000) ? window.activeCommand.type : null;
+                    const isAllyBot = data.type === 'hero' && data.isAI && data.team === 'blue';
+
+                    let target = null;
+                    if (data.type === 'jungle') {
+                        // Jungle monster: only attack aggroTarget if within leash range
+                        if (data.aggroTarget) {
+                            const at = this.findEntityById(data.aggroTarget);
+                            if (at && at.active) {
+                                const distToSpawn = Phaser.Math.Distance.Between(ent.x, ent.y, data.jungleSpawnX, data.jungleSpawnY);
+                                if (distToSpawn < data.leashRange) {
+                                    target = at;
+                                } else {
+                                    // Leash: return home
+                                    data.aggroTarget = null;
+                                    data.targetX = data.jungleSpawnX;
+                                    data.targetY = data.jungleSpawnY;
+                                    data.hp = Math.min(data.maxHp, data.hp + 5); // Regen on leash
+                                }
+                            } else {
+                                data.aggroTarget = null;
+                            }
+                        }
+                    } else if (data.type === 'minion') {
+                        target = this.findMinionPriorityTarget(ent);
+                    } else if (data.type === 'turret') {
+                        target = this.findTurretTarget(ent);
+                    } else if (data.type === 'hero') {
+                        if (isAllyBot && cmd === 'clear') {
+                            target = this.findMinionPriorityTarget(ent);
+                        } else if (isAllyBot && cmd === 'retreat') {
+                            target = null; // Do not target while retreating
+                        }
+                        if (!target && !(isAllyBot && cmd === 'retreat')) {
+                            target = this.findClosestEnemy(ent);
+                        }
+                    }
+
+                    if (data.type === 'hero' && !data.isAI && data.selectedTargetId) {
+                        const selectedTarget = this.findEntityById(data.selectedTargetId);
+                        if (selectedTarget && selectedTarget.active && selectedTarget.customData.team !== data.team) {
+                            target = selectedTarget;
+                        } else {
+                            data.selectedTargetId = null;
+                        }
+                    }
+
+                    if (target) {
+                        let dist = Phaser.Math.Distance.Between(ent.x, ent.y, target.x, target.y);
+
+                        // AI Bot Skill Usage
+                        if (data.isAI && data.type === 'hero') {
+                            // Skill 1
+                            if (data.skillLevels[1] > 0 && data.skill1Cd <= 0 && dist <= (ROLES[data.role].skills[1].range || 200)) {
+                                this.executeSkill(ent, 1, target);
+                            }
+                            // Skill 2
+                            if (data.skillLevels[2] > 0 && data.skill2Cd <= 0) {
+                                const s2Def = ROLES[data.role].skills[2];
+                                if (s2Def.type === 'heal' || s2Def.type === 'self_buff' || s2Def.type === 'stealth_boost') {
+                                    if (data.hp < data.maxHp * 0.5) {
+                                        this.executeSkill(ent, 2, target);
+                                    }
+                                } else if (dist <= (s2Def.range || 150)) {
+                                    this.executeSkill(ent, 2, target);
+                                }
+                            }
+                            // Ultimate
+                            if (data.skillLevels[3] > 0 && data.skill3Cd <= 0 && dist <= (ROLES[data.role].skills[3].range || 150)) {
+                                this.executeSkill(ent, 3, target);
+                            }
+
+                            // Level up skills automatically
+                            if (data.skillPoints > 0) {
+                                this.aiAutoSkillUp(ent);
+                            }
+                        }
+
+                        // Auto-Chase & AI Movement
+                        if (!data.isAI && data.selectedTargetId) {
+                            // Player auto-chasing locked target
+                            if (dist > data.range - 10) {
+                                data.targetX = target.x;
+                                data.targetY = target.y;
+                            } else {
+                                data.targetX = ent.x;
+                                data.targetY = ent.y;
+                            }
+                        } else if ((data.type === 'hero' && data.isAI) || data.type === 'minion') {
+                            if (data.type === 'minion') {
+                                if (dist > data.range - 5) {
+                                    data.targetX = target.x;
+                                    data.targetY = target.y;
+                                } else {
+                                    data.targetX = ent.x;
+                                    data.targetY = ent.y;
+                                }
+                            } else if (isAllyBot && cmd === 'retreat') {
+                                data.targetX = window.activeCommand.targetX ?? this.blueBase.x; 
+                                data.targetY = window.activeCommand.targetY ?? this.blueBase.y;
+                            } else if (isAllyBot && cmd === 'gather' && this.player) {
+                                let basex = window.activeCommand.targetX ?? this.player.x;
+                                let basey = window.activeCommand.targetY ?? this.player.y;
+                                data.targetX = basex + (Math.random() - 0.5) * 60;
+                                data.targetY = basey + (Math.random() - 0.5) * 60;
+                            } else if (isAllyBot && cmd === 'scatter') {
+                                let basex = window.activeCommand.targetX ?? ent.x;
+                                let basey = window.activeCommand.targetY ?? ent.y;
+                                data.targetX = Phaser.Math.Clamp(basex + (Math.random() - 0.5) * 500, 50, this.MAP_W - 50);
+                                data.targetY = Phaser.Math.Clamp(basey + (Math.random() - 0.5) * 500, 50, this.MAP_H - 50);
+                            } else if (isAllyBot && cmd === 'defend') {
+                                if (window.activeCommand.targetX != null) {
+                                    data.targetX = window.activeCommand.targetX + (Math.random() - 0.5) * 40;
+                                    data.targetY = window.activeCommand.targetY + (Math.random() - 0.5) * 40;
+                                } else {
+                                    let closestTurret = null, minD = Infinity;
+                                    for (let e of this.entities) {
+                                        if (e.active && e.customData.team === 'blue' && e.customData.type === 'turret') {
+                                            let d = Phaser.Math.Distance.Between(ent.x, ent.y, e.x, e.y);
+                                            if (d < minD) { minD = d; closestTurret = e; }
+                                        }
+                                    }
+                                    if (closestTurret) {
+                                        data.targetX = closestTurret.x; data.targetY = closestTurret.y;
+                                    } else {
+                                        data.targetX = this.blueBase.x; data.targetY = this.blueBase.y;
+                                    }
+                                }
+                            } else if (data.hp < data.maxHp * 0.25 && data.type === 'hero' && (!isAllyBot || cmd !== 'attack')) {
+                                data.targetX = data.spawnX; data.targetY = data.spawnY;
+                            } else if (dist > data.range - 15) {
+                                data.targetX = target.x;
+                                data.targetY = target.y + (Math.random() - 0.5) * 40;
+                            } else {
+                                data.targetX = ent.x; data.targetY = ent.y;
+                            }
+                        }
+
+                        // Auto Attack
+                        if (data.type !== 'base' && dist <= data.range && data.attackCd <= 0 && !(isAllyBot && cmd === 'retreat')) {
+                            let damage = data.attack;
+                            // Boosted attack from stealth
+                            if (data.nextAtkBoosted) {
+                                damage *= 2;
+                                data.nextAtkBoosted = false;
+                            }
+                            if (data.type === 'turret' && target.customData.type === 'hero') {
+                                const hasMinionCover = this.hasNearbyMinion(ent, target.customData.team, 80);
+                                if (!hasMinionCover) { damage = data.attack * 1.5; }
+                            }
+                            this.shootBullet(ent, target, damage, false);
+                            data.attackCd = data.type === 'hero' ? 1.0 : (data.type === 'turret' ? 0.9 : (data.type === 'jungle' ? 1.4 : 1.5));
+                        }
+                    } else if (data.type === 'minion') {
+                        this.setMinionLaneTarget(ent);
+                    } else if (data.type === 'hero' && isAllyBot && cmd === 'retreat') {
+                        data.targetX = window.activeCommand.targetX ?? this.blueBase.x; 
+                        data.targetY = window.activeCommand.targetY ?? this.blueBase.y;
+                    } else if (data.type === 'hero' && isAllyBot && cmd === 'gather' && this.player) {
+                        let basex = window.activeCommand.targetX ?? this.player.x;
+                        let basey = window.activeCommand.targetY ?? this.player.y;
+                        data.targetX = basex + (Math.random() - 0.5) * 60;
+                        data.targetY = basey + (Math.random() - 0.5) * 60;
+                    } else if (data.type === 'hero' && isAllyBot && cmd === 'scatter') {
+                        let basex = window.activeCommand.targetX ?? ent.x;
+                        let basey = window.activeCommand.targetY ?? ent.y;
+                        data.targetX = Phaser.Math.Clamp(basex + (Math.random() - 0.5) * 500, 50, this.MAP_W - 50);
+                        data.targetY = Phaser.Math.Clamp(basey + (Math.random() - 0.5) * 500, 50, this.MAP_H - 50);
+                    } else if (data.type === 'hero' && isAllyBot && cmd === 'defend') {
+                        if (window.activeCommand.targetX != null) {
+                            data.targetX = window.activeCommand.targetX + (Math.random() - 0.5) * 40;
+                            data.targetY = window.activeCommand.targetY + (Math.random() - 0.5) * 40;
+                        } else {
+                            let closestTurret = null, minD = Infinity;
+                            for (let e of this.entities) {
+                                if (e.active && e.customData.team === 'blue' && e.customData.type === 'turret') {
+                                    let d = Phaser.Math.Distance.Between(ent.x, ent.y, e.x, e.y);
+                                    if (d < minD) { minD = d; closestTurret = e; }
+                                }
+                            }
+                            if (closestTurret) {
+                                data.targetX = closestTurret.x; data.targetY = closestTurret.y;
+                            } else {
+                                data.targetX = this.blueBase.x; data.targetY = this.blueBase.y;
+                            }
+                        }
+                    } else if (data.hp < data.maxHp * 0.25 && data.type === 'hero' && (!isAllyBot || cmd !== 'attack')) {
+                        data.targetX = data.spawnX; data.targetY = data.spawnY;
+                    } else if (data.type === 'jungle' && !data.aggroTarget) {
+                        // Idle: return to spawn slowly
+                        const distHome = Phaser.Math.Distance.Between(ent.x, ent.y, data.jungleSpawnX, data.jungleSpawnY);
+                        if (distHome > 5) {
+                            data.targetX = data.jungleSpawnX;
+                            data.targetY = data.jungleSpawnY;
+                        }
+                    }
+
+                    // Physical movement
+                    if (data.type === 'hero' || data.type === 'minion' || data.type === 'jungle') {
+                        const routed = data.type === 'minion'
+                            ? { x: data.targetX, y: data.targetY }
+                            : this.getRoutedTarget(ent, data.targetX, data.targetY);
+                        let distToTarget = Phaser.Math.Distance.Between(ent.x, ent.y, routed.x, routed.y);
+                        if (distToTarget > 5) {
+                            this.physics.moveTo(ent, routed.x, routed.y, data.speed);
+                        } else {
+                            ent.body.setVelocity(0, 0);
+                        }
+                    }
+                    
+                    // Separation logic (prevent stacking)
+                    for (let j = 0; j < this.entities.length; j++) {
+                        let other = this.entities[j];
+                        if (other === ent || !other.active) continue;
+                        let dist = Phaser.Math.Distance.Between(ent.x, ent.y, other.x, other.y);
+                        let minDist = (ent.displayWidth + other.displayWidth) * 0.4;
+                        if (dist < minDist && dist > 0) {
+                            let angle = Phaser.Math.Angle.Between(other.x, other.y, ent.x, ent.y);
+                            let push = (minDist - dist) * 0.05;
+                            ent.x += Math.cos(angle) * push;
+                            ent.y += Math.sin(angle) * push;
+                        }
+                    }
+                    
+                    // Update orientation
+                    if (ent.body && (Math.abs(ent.body.velocity.x) > 1 || Math.abs(ent.body.velocity.y) > 1)) {
+                        ent.rotation = Math.atan2(ent.body.velocity.y, ent.body.velocity.x);
+                    }
+                }
+
+                // Update projectiles
+                for (let i = this.projectiles.length - 1; i >= 0; i--) {
+                    let p = this.projectiles[i];
+                    if (!p.active) { this.projectiles.splice(i, 1); continue; }
+                    if (!p.spawnTime) p.spawnTime = time;
+                    if (time - p.spawnTime > 3000) { p.destroy(); this.projectiles.splice(i, 1); continue; }
+
+                    if (!p.isSkill && p.targetObj) {
+                        if (p.targetObj.active) {
+                            this.physics.moveToObject(p, p.targetObj, p.baseSpeed || 150);
+                            p.rotation = Math.atan2(p.body.velocity.y, p.body.velocity.x);
+                        } else {
+                            p.destroy(); this.projectiles.splice(i, 1); continue;
+                        }
+                    } else if (p.body && (p.body.velocity.x !== 0 || p.body.velocity.y !== 0)) {
+                        p.rotation = Math.atan2(p.body.velocity.y, p.body.velocity.x);
+                    }
+
+                    let hitAny = false;
+                    for (let e of this.entities) {
+                        if (e.active && e.customData.team !== p.team) {
+                            if (Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) < (p.isSkill ? 25 : 15)) {
+                                if (p.isSkill && e.customData.type === 'turret') continue;
+                                this.applyDamage(e, p.damage, p.source);
+                                p.destroy(); this.projectiles.splice(i, 1); hitAny = true;
+                                if (e.customData.hp <= 0 && e.active) {
+                                    this.handleKillAndReward(e, p.source);
+                                }
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!hitAny && p.active) {
+                        const outOfBounds = p.x < 0 || p.x > this.MAP_W || p.y < 0 || p.y > this.MAP_H;
+                        const reachedMaxRange = p.isSkill && p.maxDist && Phaser.Math.Distance.Between(p.startX, p.startY, p.x, p.y) >= p.maxDist;
+                        if (outOfBounds || reachedMaxRange) {
+                            p.destroy(); this.projectiles.splice(i, 1);
+                        }
+                    }
+                }
+            }
+
+            applyDamage(target, damage, source) {
+                if (!target || !target.active || !target.customData) return;
+                const victimData = target.customData;
+                const attackerIsHero = source && source.customData && source.customData.type === 'hero';
+                const attackerTeam = source && source.customData ? source.customData.team : null;
+
+                victimData.hp -= damage;
+
+                // Jungle aggro: when attacked, target the attacker
+                if (victimData.type === 'jungle' && source && source.active) {
+                    victimData.aggroTarget = source.entityId;
+                    victimData.targetX = source.x;
+                    victimData.targetY = source.y;
+                }
+
+                if (victimData.type === 'hero' && attackerIsHero && attackerTeam !== victimData.team) {
+                    const now = this.time.now;
+                    const existing = victimData.recentDamage.find(entry => entry.id === source.entityId);
+                    if (existing) { existing.time = now; }
+                    else { victimData.recentDamage.push({ id: source.entityId, team: attackerTeam, entity: source, time: now }); }
+                    victimData.recentDamage = victimData.recentDamage.filter(entry => now - entry.time <= 10000);
+                }
+            }
+
+            handleDeath(victim, killer) {
+                if (!victim || !victim.active || !victim.customData) return;
+                const data = victim.customData;
+                if (victim.kdaText) victim.kdaText.setVisible(false);
+
+                victim.setActive(false).setVisible(false);
+                victim.body.enable = false;
+
+                if (data.type === 'hero') {
+                    data.deaths += 1;
+                    this.teamStats[data.team].deaths += 1;
+
+                    const killerTeam = killer && killer.customData ? killer.customData.team : null;
+                    const killerIsHero = killer && killer.customData && killer.customData.type === 'hero';
+                    if (killerTeam) { this.teamStats[killerTeam].kills += 1; }
+                    if (killerIsHero && killerTeam !== data.team) { killer.customData.kills += 1; }
+
+                    const assists = data.recentDamage.filter(entry => entry.entity && entry.entity.active && entry.team === killerTeam && entry.entity !== killer && entry.entity.customData.type === 'hero');
+                    assists.forEach(entry => {
+                        entry.entity.customData.assists += 1;
+                        this.teamStats[entry.team].assists += 1;
+                    });
+                    data.recentDamage = [];
+                    
+                    // Kill Announcement Feed
+                    let killerName = 'Minion/Turret';
+                    let multiKillText = '';
+                    if (killer && killer.customData) {
+                        killerName = killer.customData.jungleName || killer.customData.role || killer.customData.type;
+                        
+                        // Multi-kill logic
+                        if (killerIsHero && killerTeam !== data.team) {
+                            const now = this.time.now;
+                            const lastKill = killer.customData.lastKillTime || 0;
+                            if (now - lastKill < 20000) {
+                                killer.customData.multiKillCount = (killer.customData.multiKillCount || 0) + 1;
+                                const mk = killer.customData.multiKillCount;
+                                if (mk === 2) multiKillText = 'DOUBLE KILL';
+                                else if (mk === 3) multiKillText = 'TRIPLE KILL';
+                                else if (mk === 4) multiKillText = 'MANIAC';
+                                else if (mk >= 5) multiKillText = 'SAVAGE';
+                            } else {
+                                killer.customData.multiKillCount = 1;
+                            }
+                            killer.customData.lastKillTime = now;
+                        }
+                    }
+                    this.showKillAnnouncement(data.role, killerName, data.team, multiKillText);
+                }
+            }
+
+            showKillAnnouncement(victimName, killerName, victimTeam, multiKillText = '') {
+                let container = document.getElementById('kill-feed');
+                if (!container) {
+                    container = document.createElement('div');
+                    container.id = 'kill-feed';
+                    container.className = 'fixed top-[20%] left-1/2 transform -translate-x-1/2 flex flex-col items-center gap-3 z-[100] pointer-events-none w-full max-w-lg';
+                    document.body.appendChild(container);
+                }
+
+                const msg = document.createElement('div');
+                const isVictimBlue = victimTeam === 'blue';
+                const killerColor = isVictimBlue ? 'text-red-500' : 'text-blue-500';
+                const victimColor = isVictimBlue ? 'text-blue-500' : 'text-red-500';
+                
+                msg.className = 'bg-black/60 backdrop-blur-md border-y-2 border-yellow-500/50 py-2 w-full text-center shadow-[0_0_20px_rgba(0,0,0,0.5)] transform transition-all duration-500 -translate-y-10 opacity-0';
+                
+                let content = `
+                    <div class="text-[12px] font-black uppercase tracking-[3px] text-gray-300 mb-1">Combat Update</div>
+                    <div class="text-xl font-black italic tracking-tighter flex items-center justify-center gap-3">
+                        <span class="${killerColor} drop-shadow-lg">${killerName}</span>
+                        <span class="text-white text-xs non-italic opacity-70">Slayed</span>
+                        <span class="${victimColor} drop-shadow-lg">${victimName}</span>
+                    </div>
+                `;
+
+                if (multiKillText) {
+                    content += `
+                    <div class="mt-2 text-3xl font-black text-yellow-400 drop-shadow-[0_0_10px_rgba(234,179,8,0.8)] animate-bounce italic tracking-widest">
+                        ${multiKillText}
+                    </div>`;
+                }
+                
+                msg.innerHTML = content;
+                container.appendChild(msg);
+                
+                setTimeout(() => {
+                    msg.classList.remove('-translate-y-10', 'opacity-0');
+                }, 20);
+
+                setTimeout(() => {
+                    if (msg) {
+                        msg.classList.add('opacity-0', 'scale-95');
+                        setTimeout(() => { if (msg.parentElement) msg.remove(); }, 500);
+                    }
+                }, multiKillText ? 6000 : 3500);
+            }
+
+            findClosestEnemy(source) {
+                let closest = null; let minDist = Infinity;
+                for (let e of this.entities) {
+                    if (e.active && e.customData.team !== source.customData.team) {
+                        let dist = Phaser.Math.Distance.Between(source.x, source.y, e.x, e.y);
+                        if (dist < minDist) { minDist = dist; closest = e; }
+                    }
+                }
+                return closest;
+            }
+
+            getEnemyAtPointer(pointer, team) {
+                let best = null; let bestDist = Infinity;
+                for (let e of this.entities) {
+                    if (!e.active || e.customData.team === team) continue;
+                    if (e.customData.type === 'base') continue;
+                    const hitRadius = e.displayWidth ? e.displayWidth * 0.6 : 24;
+                    const dist = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, e.x, e.y);
+                    if (dist <= hitRadius && dist < bestDist) { bestDist = dist; best = e; }
+                }
+                return best;
+            }
+
+            findTurretTarget(turret) {
+                const turretData = turret.customData;
+                const lanePriority = { minion: 1, hero: 2 };
+                let bestTarget = null; let bestPriority = Infinity; let bestDist = Infinity;
+                for (let e of this.entities) {
+                    if (!e.active || e.customData.team === turretData.team) continue;
+                    if (!lanePriority[e.customData.type]) continue;
+                    const dist = Phaser.Math.Distance.Between(turret.x, turret.y, e.x, e.y);
+                    if (dist > turretData.range) continue;
+                    const priority = lanePriority[e.customData.type];
+                    if (priority < bestPriority || (priority === bestPriority && dist < bestDist)) {
+                        bestPriority = priority; bestDist = dist; bestTarget = e;
+                    }
+                }
+                return bestTarget;
+            }
+
+            hasNearbyMinion(structure, minionTeam, radius = 150) {
+                for (let e of this.entities) {
+                    if (!e.active || e.customData.type !== 'minion' || e.customData.team !== minionTeam) continue;
+                    if (Phaser.Math.Distance.Between(structure.x, structure.y, e.x, e.y) <= radius) return true;
+                }
+                return false;
+            }
+
+            findEntityById(entityId) {
+                if (!entityId) return null;
+                for (let e of this.entities) { if (e.active && e.entityId === entityId) return e; }
+                return null;
+            }
+
+            getLanePath(team, laneName) {
+                const basePath = this.lanePaths[laneName] || [];
+                if (team === 'blue') return [...basePath, [this.redBase.x, this.redBase.y]];
+                return [...basePath].reverse().concat([[this.blueBase.x, this.blueBase.y]]);
+            }
+
+            initializeMinionLaneProgress(minion) {
+                const data = minion.customData;
+                const lanePath = this.getLanePath(data.team, data.lane);
+                if (!lanePath.length) return;
+                let nearestIdx = 0; let nearestDist = Infinity;
+                for (let i = 0; i < lanePath.length; i++) {
+                    const [wx, wy] = lanePath[i];
+                    const dist = Phaser.Math.Distance.Between(minion.x, minion.y, wx, wy);
+                    if (dist < nearestDist) { nearestDist = dist; nearestIdx = i; }
+                }
+                data.laneWaypointIndex = Math.min(nearestIdx + 1, lanePath.length - 1);
+                data.targetX = lanePath[data.laneWaypointIndex][0];
+                data.targetY = lanePath[data.laneWaypointIndex][1];
+            }
+
+            getDistanceToSegment(px, py, ax, ay, bx, by) {
+                const abx = bx - ax; const aby = by - ay;
+                const apx = px - ax; const apy = py - ay;
+                const abLenSq = (abx * abx) + (aby * aby);
+                if (abLenSq === 0) return Phaser.Math.Distance.Between(px, py, ax, ay);
+                const t = Phaser.Math.Clamp(((apx * abx) + (apy * aby)) / abLenSq, 0, 1);
+                return Phaser.Math.Distance.Between(px, py, ax + abx * t, ay + aby * t);
+            }
+
+            isPointNearLane(x, y, lanePath, maxDistance) {
+                for (let i = 0; i < lanePath.length - 1; i++) {
+                    const [ax, ay] = lanePath[i]; const [bx, by] = lanePath[i + 1];
+                    if (this.getDistanceToSegment(x, y, ax, ay, bx, by) <= maxDistance) return true;
+                }
+                return false;
+            }
+
+            findMinionPriorityTarget(minion) {
+                const minionData = minion.customData;
+                const lanePath = this.getLanePath(minionData.team, minionData.lane);
+                const laneWidth = 60; const maxDetectRange = 180; const maxLockRange = 220;
+                const priorityOrder = { minion: 1, turret: 2, hero: 3, base: 4 };
+                let bestTarget = null; let bestPriority = Infinity; let bestDist = Infinity;
+                for (let e of this.entities) {
+                    if (!e.active || e.customData.team === minionData.team) continue;
+                    const enemyPriority = priorityOrder[e.customData.type]; if (!enemyPriority) continue;
+                    const dist = Phaser.Math.Distance.Between(minion.x, minion.y, e.x, e.y);
+                    if (dist > maxDetectRange) continue;
+                    if (!this.isPointNearLane(e.x, e.y, lanePath, laneWidth)) continue;
+                    if (enemyPriority < bestPriority || (enemyPriority === bestPriority && dist < bestDist)) {
+                        bestPriority = enemyPriority; bestDist = dist; bestTarget = e;
+                    }
+                }
+                if (minionData.lockedTargetId) {
+                    const lockedTarget = this.findEntityById(minionData.lockedTargetId);
+                    if (lockedTarget && lockedTarget.customData.team !== minionData.team) {
+                        const lockDist = Phaser.Math.Distance.Between(minion.x, minion.y, lockedTarget.x, lockedTarget.y);
+                        const nearLane = this.isPointNearLane(lockedTarget.x, lockedTarget.y, lanePath, laneWidth);
+                        const lockedPriority = priorityOrder[lockedTarget.customData.type] || Infinity;
+                        if (nearLane && lockDist <= maxLockRange) {
+                            if (!bestTarget) return lockedTarget;
+                            if (lockedPriority < bestPriority) return lockedTarget;
+                            if (lockedPriority === bestPriority && lockDist <= (bestDist + 15)) return lockedTarget;
+                        }
+                    }
+                    minionData.lockedTargetId = null;
+                }
+                if (bestTarget) { minionData.lockedTargetId = bestTarget.entityId; return bestTarget; }
+                return null;
+            }
+
+            setMinionLaneTarget(minion) {
+                const data = minion.customData;
+                const lanePath = this.getLanePath(data.team, data.lane);
+                if (lanePath.length === 0) return;
+                if (typeof data.laneWaypointIndex !== 'number' || data.laneWaypointIndex < 0) data.laneWaypointIndex = 0;
+                let waypoint = lanePath[data.laneWaypointIndex];
+                if (!waypoint) { data.laneWaypointIndex = lanePath.length - 1; waypoint = lanePath[data.laneWaypointIndex]; }
+                const distToWaypoint = Phaser.Math.Distance.Between(minion.x, minion.y, waypoint[0], waypoint[1]);
+                if (distToWaypoint < 35 && data.laneWaypointIndex < lanePath.length - 1) {
+                    data.laneWaypointIndex += 1;
+                    waypoint = lanePath[data.laneWaypointIndex];
+                }
+                data.targetX = waypoint[0]; data.targetY = waypoint[1];
+            }
+
+            getRoutedTarget(ent, targetX, targetY) {
+                const jungle = { left: 600, right: 1400, top: 250, bottom: 750 };
+                const x = ent.x; const y = ent.y;
+                if (x < jungle.left && targetX > jungle.right && y > jungle.top - 30 && y < jungle.bottom + 30) {
+                    return { x: jungle.left - 60, y: y < 500 ? jungle.top - 40 : jungle.bottom + 40 };
+                }
+                if (x > jungle.right && targetX < jungle.left && y > jungle.top - 30 && y < jungle.bottom + 30) {
+                    return { x: jungle.right + 60, y: y < 500 ? jungle.top - 40 : jungle.bottom + 40 };
+                }
+                return { x: targetX, y: targetY };
+            }
+
+            shootBullet(shooter, target, damage, isSkill) {
+                let fxKey = 'fx_magic';
+                let speed = 180;
+                
+                if (shooter.customData && shooter.customData.role) {
+                    fxKey = this.bulletKeyMap[shooter.customData.role] || 'fx_magic';
+                    if (fxKey === 'fx_slash') speed = 360; // Melee slashes fly much faster visually
+                }
+                if (shooter.customData && shooter.customData.type === 'turret') fxKey = 'bullet'; // Turrets shoot plain bullets
+                if (isSkill) fxKey = 'fx_magic';
+
+                let p = this.physics.add.sprite(shooter.x, shooter.y, fxKey);
+                p.setTint(shooter.customData.team === 'blue' ? 0xffff00 : 0xff0000);
+                if (fxKey === 'fx_slash') p.setTint(0xffffff); // Slashes look better white
+                
+                p.team = shooter.customData.team;
+                p.damage = damage;
+                p.isSkill = isSkill;
+                p.source = shooter;
+                p.spawnTime = this.time.now;
+                
+                p.rotation = Phaser.Math.Angle.Between(shooter.x, shooter.y, target.x, target.y);
+
+                if (isSkill) {
+                    p.setScale(1.5); p.setTint(0xff8800);
+                    this.physics.moveTo(p, target.x, target.y, speed * 1.5);
+                    p.startX = shooter.x;
+                    p.startY = shooter.y;
+                    p.maxDist = Phaser.Math.Distance.Between(shooter.x, shooter.y, target.x, target.y);
+                } else {
+                    p.targetObj = target;
+                    p.baseSpeed = speed;
+                }
+                this.projectiles.push(p);
+            }
+
+            showGameOver(message) {
+                this.gameOver = true;
+                for (let e of this.entities) { if (e.body) e.body.setVelocity(0, 0); }
+                for (let p of this.projectiles) { if (p.active) p.destroy(); }
+                this.projectiles = [];
+                const overlay = document.createElement('div');
+                overlay.id = 'gameover-overlay';
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);';
+                const isVictory = message.includes('VICTORY');
+                const playerData = this.player ? this.player.customData : null;
+                const lvlText = playerData ? ` | Level ${playerData.level}` : '';
+                overlay.innerHTML = `
+                    <h1 style="font-size:4rem;font-weight:bold;color:${isVictory ? '#22c55e' : '#ef4444'};text-shadow:0 0 30px ${isVictory ? '#22c55e' : '#ef4444'};margin-bottom:1rem;">${message}</h1>
+                    <p style="color:#9ca3af;font-size:1.2rem;margin-bottom:2rem;">KDA: ${this.teamStats.blue.kills} / ${this.teamStats.blue.deaths} / ${this.teamStats.blue.assists}${lvlText}</p>
+                    <button onclick="location.reload()" style="padding:12px 40px;font-size:1.1rem;font-weight:bold;border:2px solid ${isVictory ? '#22c55e' : '#ef4444'};background:transparent;color:white;border-radius:8px;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='${isVictory ? '#22c55e' : '#ef4444'}';this.style.color='black'" onmouseout="this.style.background='transparent';this.style.color='white'">Main Lagi</button>
+                `;
+                document.body.appendChild(overlay);
+            }
+        }
+
+        // ==========================================
+        // UI FUNCTIONS
+        // ==========================================
+        function selectRole(role, btn) {
+            selectedRole = role;
+            document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('ring-4', 'ring-blue-500'));
+            btn.classList.add('ring-4', 'ring-blue-500');
+            checkReady();
+        }
+
+        function selectSpell(spell, btn) {
+            selectedSpell = spell;
+            document.querySelectorAll('.spell-btn').forEach(b => b.classList.remove('ring-4', 'ring-yellow-400'));
+            btn.classList.add('ring-4', 'ring-yellow-400');
+            checkReady();
+        }
+
+        function checkReady() {
+            const btn = document.getElementById('start-btn');
+            if (selectedRole && selectedSpell) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-blue-600');
+                btn.classList.add('bg-blue-500', 'hover:scale-105', 'shadow-[0_0_25px_rgba(59,130,246,0.8)]');
+            }
+        }
+
+        function startGame() {
+            if (!selectedRole || !selectedSpell) return;
+            
+            document.getElementById('role-ui').classList.add('hide');
+            document.getElementById('hud-ui').classList.remove('hide');
+            document.getElementById('skill-bar').classList.remove('hide');
+            document.getElementById('command-ui').classList.remove('hide');
+            document.getElementById('game-container').classList.remove('hide');
+            
+            document.getElementById('spell-label').innerText = BATTLE_SPELLS[selectedSpell].icon;
+
+            const config = {
+                type: Phaser.AUTO, width: 1200, height: 600,
+                parent: 'game-container',
+                physics: { default: 'arcade', arcade: { debug: false } },
+                scene: MobaScene, backgroundColor: '#111a14'
+            };
+            new Phaser.Game(config);
+            document.getElementById('minimap-container').classList.remove('hide');
+
+            window.addEventListener('keydown', (e) => {
+                if (e.key.toUpperCase() === 'P') toggleShop();
+                if (e.key.toUpperCase() === 'B' && gameScene) gameScene.startRecall();
+            });
+        }
+
+        // Command Issue (Ping system)
+        window.activeCommand = { type: null, time: 0 };
+        function issueCommand(cmdType, px = null, py = null) {
+            if (!gameScene || !gameScene.player) return;
+            const now = Date.now();
+            window.activeCommand = { type: cmdType, time: now, targetX: px, targetY: py };
+            
+            let label = '';
+            let color = 0xffffff;
+            switch(cmdType) {
+                case 'gather': label = px!=null?'Kumpul di target!':'Kumpul di sekitarku!'; color = 0x3b82f6; break;
+                case 'attack': label = px!=null?'Serang area itu!':'Serang mereka!'; color = 0xef4444; break;
+                case 'retreat': label = px!=null?'Mundur ke area!':'Mundur segera!'; color = 0x22c55e; break;
+                case 'defend': label = px!=null?'Jaga posisi tsb!':'Perkuat pertahanan!'; color = 0xeab308; break;
+                case 'clear': label = px!=null?'Bersihkan lane itu!':'Bersihkan minion!'; color = 0xa855f7; break;
+                case 'scatter': label = px!=null?'Berpencar ke area itu!':'Berpencar sekarang!'; color = 0x14b8a6; break;
+            }
+            gameScene.showKillAnnouncement(label, 'Commander', 'blue');
+            if (px != null && py != null) {
+                gameScene.showClickIndicator(px, py, color);
+            }
+        }
+
+        // Upgrade skill (called from UI buttons)
+        function upgradeSkill(skillNum) {
+            if (!gameScene || !gameScene.player) return;
+            const data = gameScene.player.customData;
+            if (data.skillPoints <= 0) return;
+            if (data.skillLevels[skillNum] >= SKILL_MAX_LEVELS[skillNum]) return;
+
+            if (skillNum === 3) {
+                const maxUltLv = data.level >= ULT_UNLOCK_LEVEL ? Math.min(SKILL_MAX_LEVELS[3], Math.floor((data.level - ULT_UNLOCK_LEVEL) / 4) + 1) : 0;
+                if (data.skillLevels[3] >= maxUltLv) return;
+            }
+
+            data.skillLevels[skillNum]++;
+            data.skillPoints--;
+            gameScene.updateSkillBarUI();
+        }
+
+        function updateGoldUI() {
+            document.getElementById('gold-text').innerText = playerGold;
+            const shopGold = document.getElementById('shop-gold');
+            if (shopGold) shopGold.innerText = playerGold;
+            renderQuickBuy();
+        }
+
+        window.prioritizedItem = null;
+        function prioritizeItem(itemId) {
+            window.prioritizedItem = itemId;
+            document.getElementById('quick-buy-container').classList.remove('hide');
+            renderQuickBuy();
+            toggleShop();
+        }
+
+        function renderQuickBuy() {
+            const container = document.getElementById('quick-buy-container');
+            if (!container || !window.prioritizedItem) return;
+            const item = ITEM_CATALOG[window.prioritizedItem];
+            if (!item) return;
+
+            let html = '<div class="text-[9px] font-bold text-yellow-500 text-right uppercase mb-0.5 drop-shadow-md">⭐ Target Item</div>';
+            
+            const compStatus = item.components.map(compId => ({ compId, ...ITEM_CATALOG[compId], has: countInInventory(compId) > 0 }));
+            const hasAllComponents = compStatus.every(c => c.has);
+            const totalCost = getFullItemTotalCost(item);
+            
+            compStatus.filter(c => !c.has).forEach(c => {
+                const canBuy = playerGold >= c.cost;
+                html += `
+                <div onclick="${canBuy ? `purchaseSubItem('${c.compId}')` : ''}" class="flex items-center gap-1.5 p-1.5 rounded border transition-all ${canBuy ? 'bg-gray-800/90 border-yellow-500 cursor-pointer hover:bg-gray-700 shadow-[0_0_6px_rgba(234,179,8,0.2)]' : 'bg-gray-900/80 border-gray-700 opacity-70 cursor-not-allowed'}">
+                    <div class="text-base w-6 h-6 flex justify-center items-center bg-gray-800 rounded border border-gray-600/50 flex-shrink-0">${c.icon}</div>
+                    <div class="flex-1 min-w-0 flex justify-between items-center pr-1">
+                        <span class="text-[9px] text-white truncate">${c.name}</span>
+                        <span class="text-[9px] font-bold ${canBuy ? 'text-yellow-400' : 'text-gray-500'}">${c.cost}</span>
+                    </div>
+                </div>`;
+            });
+            
+            const fullCount = getFullItemCount();
+            const canBuyFull = playerGold >= (hasAllComponents ? item.recipeCost : 0) && (hasAllComponents || playerGold >= totalCost) && fullCount < MAX_FULL_ITEMS;
+            
+            html += `
+            <div onclick="${canBuyFull ? `purchaseFullItem('${item.id}')` : ''}" class="flex items-center gap-1.5 p-1.5 rounded border mt-1 transition-all ${canBuyFull ? 'bg-purple-900/90 border-purple-400 cursor-pointer hover:bg-purple-800 shadow-[0_0_8px_rgba(168,85,247,0.4)]' : 'bg-gray-900/80 border-purple-800/40 opacity-70 cursor-not-allowed'}">
+                <div class="text-xl w-8 h-8 flex justify-center items-center bg-purple-900/50 rounded border border-purple-500/40 flex-shrink-0">${item.icon}</div>
+                <div class="flex-1 min-w-0 flex flex-col justify-center pr-0.5">
+                    <span class="text-[10px] font-bold text-white truncate">${item.name}</span>
+                    <span class="text-[9px] font-bold ${canBuyFull ? 'text-yellow-400' : 'text-gray-500'}">💰 ${hasAllComponents ? item.recipeCost : totalCost}</span>
+                </div>
+            </div>`;
+            container.innerHTML = html;
+        }
+
+        function toggleShop() {
+            const modal = document.getElementById('shop-ui');
+            if (modal.classList.contains('hide')) {
+                modal.classList.remove('hide');
+                renderShop();
+            } else {
+                modal.classList.add('hide');
+            }
+        }
+
+        function formatStats(stats) {
+            return Object.entries(stats).map(([key, val]) => {
+                const info = STAT_LABELS[key] || { label: key, color: '#9ca3af', icon: '📊' };
+                return `<span style="color:${info.color}">${info.icon}+${val} ${info.label}</span>`;
+            }).join(' ');
+        }
+
+        function getFullItemTotalCost(item) {
+            let total = item.recipeCost;
+            for (const compId of item.components) { total += ITEM_CATALOG[compId].cost; }
+            return total;
+        }
+
+        function countInInventory(itemId) { return playerInventory.filter(id => id === itemId).length; }
+        function getFullItemCount() { return playerInventory.filter(id => ITEM_CATALOG[id] && ITEM_CATALOG[id].type === 'full').length; }
+
+        let currentShopCategory = 'all';
+        function setShopCategory(cat) {
+            currentShopCategory = cat;
+            const tabs = document.querySelectorAll('.shop-tab');
+            tabs.forEach(t => {
+                const isMatch = (cat === 'all' && t.innerText === 'Semua') || 
+                                (cat === 'attack' && t.innerText === 'Attack') ||
+                                (cat === 'magic' && t.innerText === 'Magic') ||
+                                (cat === 'defense' && t.innerText === 'Defense') ||
+                                (cat === 'sub' && t.innerText === 'Sub Item');
+                
+                t.classList.toggle('active', isMatch);
+                t.classList.toggle('border-b-2', isMatch);
+                t.classList.toggle('border-yellow-500', isMatch);
+                t.classList.toggle('text-yellow-400', isMatch);
+                if (!isMatch) {
+                    t.classList.add('text-gray-400');
+                    t.classList.remove('text-yellow-400');
+                }
+            });
+            renderShop();
+        }
+
+        function renderShop() {
+            const container = document.getElementById('shop-items-container');
+            const shopGold = document.getElementById('shop-gold');
+            if (shopGold) shopGold.innerText = playerGold;
+
+            container.innerHTML = '';
+            
+            const filteredItems = Object.values(ITEM_CATALOG).filter(item => {
+                if (currentShopCategory === 'all') return item.type === 'full';
+                if (currentShopCategory === 'sub') return item.type === 'sub';
+                return item.category === currentShopCategory && item.type === 'full';
+            });
+
+            filteredItems.forEach(item => {
+                if (item.type === 'sub') {
+                    const owned = countInInventory(item.id);
+                    const canBuy = playerGold >= item.cost;
+                    const card = document.createElement('div');
+                    card.className = `flex items-center gap-2 p-2 rounded-lg border bg-gray-800 border-gray-600 hover:bg-gray-700 transition-colors`;
+                    card.innerHTML = `
+                        <div class="text-2xl w-9 h-9 flex items-center justify-center bg-gray-700 rounded-lg flex-shrink-0">${item.icon}</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-white truncate">${item.name} ${owned > 0 ? `<span class="text-[9px] bg-blue-600 text-white px-1 rounded">×${owned}</span>` : ''}</span>
+                                <button onclick="purchaseSubItem('${item.id}')" class="${canBuy?'bg-blue-600 hover:bg-blue-500':'bg-gray-600 cursor-not-allowed opacity-50'} px-2.5 py-0.5 rounded text-[10px] font-bold text-white transition-colors">Beli</button>
+                            </div>
+                            <div class="text-[10px] leading-tight mt-0.5">${formatStats(item.stats)}</div>
+                            <div class="text-[10px] text-yellow-400 font-bold mt-0.5">💰 ${item.cost}</div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                } else {
+                    const totalCost = getFullItemTotalCost(item);
+                    const owned = countInInventory(item.id);
+                    const fullCount = getFullItemCount();
+                    const compStatus = item.components.map(compId => {
+                        const comp = ITEM_CATALOG[compId]; return { ...comp, has: countInInventory(compId) > 0 };
+                    });
+                    const hasAllComponents = compStatus.every(c => c.has);
+                    const canBuy = playerGold >= (hasAllComponents ? item.recipeCost : 0) && (hasAllComponents || playerGold >= totalCost) && fullCount < MAX_FULL_ITEMS;
+                    const slotsFull = fullCount >= MAX_FULL_ITEMS && owned === 0;
+                    const canBuyAny = canBuy && !slotsFull;
+                    
+                    const card = document.createElement('div');
+                    card.className = `flex flex-col gap-1 p-2.5 rounded-lg border transition-colors ${slotsFull ? 'bg-gray-800/30 border-gray-700/30' : 'bg-gray-800 border-gray-600 hover:bg-gray-700'}`;
+                    card.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <div class="text-2xl w-9 h-9 flex items-center justify-center bg-purple-900/40 rounded-lg border border-purple-700/30 flex-shrink-0">${item.icon}</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-white truncate">${item.name} ${owned > 0 ? `<span class="text-[9px] bg-purple-600 text-white px-1 rounded">×${owned}</span>` : ''}</span>
+                                    <div class="flex gap-1">
+                                        <button onclick="prioritizeItem('${item.id}')" class="bg-yellow-600 hover:bg-yellow-500 px-2 py-0.5 rounded text-[9px] font-bold text-white transition-colors">⭐</button>
+                                        <button onclick="purchaseFullItem('${item.id}')" class="${canBuyAny?'bg-purple-600 hover:bg-purple-500':'bg-gray-600 cursor-not-allowed opacity-50'} px-2.5 py-0.5 rounded text-[10px] font-bold text-white transition-colors">Beli</button>
+                                    </div>
+                                </div>
+                                <div class="text-[10px] leading-tight mt-0.5">${formatStats(item.stats)}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between mt-0.5">
+                            <div class="flex gap-1">
+                                ${compStatus.map(c => `<span class="text-[10px] px-1.5 py-0.5 rounded border ${c.has ? 'bg-green-900/50 border-green-600/50 text-green-400' : 'bg-gray-700/50 border-gray-600/50 text-gray-400'}">${c.icon}</span>`).join('')}
+                            </div>
+                            <div class="text-right">
+                                ${hasAllComponents
+                                    ? `<span class="text-[10px] text-green-400 font-bold">✅ 💰${item.recipeCost}</span>`
+                                    : `<span class="text-[10px] text-yellow-400 font-bold">💰 ${totalCost}</span>`
+                                }
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                }
+            });
+            renderInventory();
+        }
+
+        function purchaseSubItem(itemId) {
+            const item = ITEM_CATALOG[itemId];
+            if (!item || playerGold < item.cost) return;
+            playerGold -= item.cost;
+            playerInventory.push(itemId);
+            applyItemStats(item.stats, false);
+            updateGoldUI(); renderShop();
+        }
+
+        function purchaseFullItem(itemId) {
+            const item = ITEM_CATALOG[itemId];
+            if (!item || item.type !== 'full') return;
+            if (getFullItemCount() >= MAX_FULL_ITEMS) return;
+            const tempInv = [...playerInventory];
+            let hasAll = true;
+            for (const compId of item.components) {
+                const idx = tempInv.indexOf(compId);
+                if (idx !== -1) { tempInv.splice(idx, 1); } else { hasAll = false; break; }
+            }
+            if (hasAll) {
+                if (playerGold < item.recipeCost) return;
+                playerGold -= item.recipeCost;
+                for (const compId of item.components) {
+                    const idx = playerInventory.indexOf(compId);
+                    if (idx !== -1) { applyItemStats(ITEM_CATALOG[compId].stats, true); playerInventory.splice(idx, 1); }
+                }
+            } else {
+                const totalCost = getFullItemTotalCost(item);
+                if (playerGold < totalCost) return;
+                playerGold -= totalCost;
+                for (const compId of item.components) {
+                    const idx = playerInventory.indexOf(compId);
+                    if (idx !== -1) {
+                        applyItemStats(ITEM_CATALOG[compId].stats, true);
+                        playerInventory.splice(idx, 1);
+                        playerGold += ITEM_CATALOG[compId].cost;
+                    }
+                }
+            }
+            playerInventory.push(itemId);
+            applyItemStats(item.stats, false);
+            updateGoldUI(); renderShop();
+        }
+
+        function sellItem(inventoryIndex) {
+            const itemId = playerInventory[inventoryIndex];
+            if (!itemId) return;
+            const item = ITEM_CATALOG[itemId];
+            if (!item) return;
+            const sellPrice = Math.floor((item.type === 'full' ? getFullItemTotalCost(item) : item.cost) * 0.7);
+            playerGold += sellPrice;
+            applyItemStats(item.stats, true);
+            playerInventory.splice(inventoryIndex, 1);
+            updateGoldUI(); renderShop();
+        }
+
+        function applyItemStats(stats, revert) {
+            if (!gameScene || !gameScene.player) return;
+            const data = gameScene.player.customData;
+            const mult = revert ? -1 : 1;
+            if (stats.attack) data.attack += stats.attack * mult;
+            if (stats.speed) data.speed += stats.speed * mult;
+            if (stats.skillDmg) { /* bonus skill damage handled at execution time */ }
+            if (stats.healAmt) { /* handled later */ }
+            if (stats.range) data.range += stats.range * mult;
+            if (stats.maxHp) {
+                data.maxHp += stats.maxHp * mult;
+                data.hp = Math.min(data.hp + (revert ? 0 : stats.maxHp), data.maxHp);
+                if (data.hp < 1) data.hp = 1;
+            }
+        }
+
+        function renderInventory() {
+            const container = document.getElementById('shop-inventory');
+            if (playerInventory.length === 0) {
+                container.innerHTML = '<span class="text-gray-500 text-[10px]">Belum punya item</span>';
+                return;
+            }
+            container.innerHTML = playerInventory.map((itemId, idx) => {
+                const item = ITEM_CATALOG[itemId];
+                if (!item) return '';
+                const sellPrice = Math.floor((item.type === 'full' ? getFullItemTotalCost(item) : item.cost) * 0.7);
+                const borderColor = item.type === 'full' ? 'border-purple-600/60' : 'border-blue-600/40';
+                const bgColor = item.type === 'full' ? 'bg-purple-900/30' : 'bg-gray-700/60';
+                return `<div class="inline-flex items-center gap-1 ${bgColor} ${borderColor} border rounded px-1.5 py-0.5 cursor-pointer hover:border-red-500 hover:bg-red-900/20 transition-colors group"
+                    onclick="sellItem(${idx})" title="Jual ${item.name} (💰+${sellPrice})">
+                    <span class="text-sm">${item.icon}</span>
+                    <span class="text-[10px] text-gray-300">${item.name}</span>
+                    <span class="text-[9px] text-red-400 hidden group-hover:inline">✕</span>
+                </div>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
